@@ -1,0 +1,29 @@
+name: Windows derleme ve kurulum sihirbazi
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Testler
+        run: cargo test --release
+      - name: Derle
+        run: cargo build --release
+      - name: Inno Setup kur
+        run: choco install innosetup -y --no-progress
+      - name: Kurulum sihirbazini uret
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"').Matches[0].Groups[1].Value
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DSurum=$v" kurulum_windows\emlak-ofis.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmlakOfis-Windows
+          path: |
+            cikti/EmlakOfis-Kurulum-*.exe
+            target/release/emlak-ofis.exe

@@ -26,6 +26,7 @@ pub fn ensure_columns(db: &Db) -> R<()> {
         ("portfolios", "web_status", "TEXT NOT NULL DEFAULT ''"),
         ("portfolios", "web_at", "TEXT NOT NULL DEFAULT ''"),
         ("portfolios", "web_by", "TEXT NOT NULL DEFAULT ''"),
+        ("portfolios", "web_home", "INTEGER NOT NULL DEFAULT 1"),
         ("goals", "t_web", "INTEGER NOT NULL DEFAULT 0"),
     ] {
         let has: bool = {
@@ -145,7 +146,7 @@ fn collect(db: &Db, id: i64) -> Option<Job> {
         "heating": s("heating"), "deed_status": s("deed_status"), "furnished": b("furnished"), "swap_ok": b("swap_ok"), "credit_ok": b("credit_ok"),
         "desc_tr": s("description"), "desc_en": s("description_en"), "desc_ru": s("description_ru"),
         "tags": tags, "photo_count": photos.len(), "agent_name": s("agent_name"), "agent_phone": s("agent_phone"),
-        "prog_status": s("status"), "published_at": s("web_at"),
+        "prog_status": s("status"), "published_at": s("web_at"), "on_home": p["web_home"].as_i64().unwrap_or(1) != 0,
     });
     Some(Job { id, meta, photos })
 }
@@ -417,6 +418,17 @@ pub fn route(db: &Db, me: &UserInfo, method: &str, segs: &[&str], body: &[u8]) -
                         let _ = db.notify(creator, "Web yayını", &format!("{label} için web yayın isteği reddedildi."));
                     }
                     db.audit(me.id, &me.full_name(), "Web yayın reddi", &label);
+                }
+                "home" => {
+                    if !me.is_lead() && creator != me.id {
+                        return Err(ApiErr::forbidden());
+                    }
+                    let on = v["home"].as_bool().unwrap_or(true);
+                    db.conn.execute("UPDATE portfolios SET web_home=?2 WHERE id=?1", params![id, on as i64])?;
+                    db.audit(me.id, &me.full_name(), if on { "Ana sayfada göster" } else { "Ana sayfadan gizle" }, &label);
+                    if cur == "Yayında" {
+                        push_bg(db, id);
+                    }
                 }
                 "unpublish" => {
                     if !me.is_lead() {

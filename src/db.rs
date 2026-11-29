@@ -593,9 +593,10 @@ impl Db {
         let mut st = self.conn.prepare("SELECT id FROM photos WHERE portfolio_id=?1 ORDER BY position,id")?;
         p.photos = st.query_map(params![id], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
         p.tags = crate::web::get_tags(self, id);
-        if let Ok((ws, wa)) = self.conn.query_row("SELECT web_status,web_at FROM portfolios WHERE id=?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
+        if let Ok((ws, wa, wh)) = self.conn.query_row("SELECT web_status,web_at,web_home FROM portfolios WHERE id=?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))) {
             p.web_status = ws;
             p.web_at = wa;
+            p.web_home = wh != 0;
         }
         if me.is_admin() {
             if let Some(cid) = p.crm_id {

@@ -1,9 +1,10 @@
 // Ice aktarma yardimcilari testleri (agsiz).
 import { decodeEntities, cleanSite, wpToPost, extractArticle, savePost } from './admin_import.js';
-import { first } from './env.js';
-import { TP, call } from './testkit.js';
+import { first, run } from './env.js';
+import { TP, call, putListing, cleanup } from './testkit.js';
 import { adminSession } from './admin_kit.js';
 import { ensureSeed } from './seed.js';
+import { setSetting, getSettings } from './settings.js';
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m || 'eşit değil'}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`); };
 const long = '<p>' + 'Tam metin cümlesi ışık ıslak İstanbul. '.repeat(30) + '</p>';
 export const tests = [
@@ -27,12 +28,43 @@ export const tests = [
     const h = await r.text(); if (!h.includes('Yazıları listele') || !h.includes('Adreslerden aktar')) throw new Error('form yok');
     const l = await (await a.get('/admin/yazilar')).text(); if (!l.includes('/admin/yazilar/ice-aktar')) throw new Error('liste bağlantısı yok');
   } },
-  { module: 'blog', name: 'Blog: kart (kare resim) varsayılan, liste seçeneği var', run: async (env) => {
+  { module: 'blog', name: 'Blog: liste varsayılan, kart (kare resim) seçilebilir', run: async (env) => {
     await ensureSeed(env);
     const h = await (await call(env, '/blog')).text();
-    if (!h.includes('view-thumb') || !h.includes('vt-list') || !h.includes('/assets/blog/')) throw new Error('kart görünümü/geçiş/resim yok');
-    const l = await (await call(env, '/blog?view=list')).text(); if (!l.includes('view-list')) throw new Error('liste görünümü yok');
-    const c = await (await call(env, '/blog/arazi-cesitleri-ve-imar-durumlari')).text(); if (!c.includes('view-thumb') || !c.includes('ticari-arsa-nedir.jpg')) throw new Error('kategori sayfası thumb değil');
+    if (!h.includes('view-list') || !h.includes('vt-thumb') || !h.includes('/assets/blog/')) throw new Error('liste varsayılan değil / geçiş / resim yok');
+    const l = await (await call(env, '/blog?view=thumb')).text(); if (!l.includes('view-thumb')) throw new Error('kart görünümü yok');
+    const c = await (await call(env, '/blog/arazi-cesitleri-ve-imar-durumlari')).text(); if (!c.includes('view-list') || !c.includes('ticari-arsa-nedir.jpg')) throw new Error('kategori sayfası liste değil');
+  } },
+  { module: 'blog', name: 'Kart varsayılanında liste görünümü açıkça seçilebilir', run: async (env) => {
+    await ensureSeed(env);
+    const old = await first(env, "SELECT value FROM settings WHERE key='blog_default_view'");
+    try {
+      await setSetting(env, 'blog_default_view', 'thumb');
+      const list = await (await call(env, '/blog?view=list')).text();
+      if (!list.includes('class="post-grid view-list"')) throw new Error('liste seçimi varsayılan kart ayarını geçersiz kılamadı');
+      const normal = await (await call(env, '/blog')).text();
+      if (!normal.includes('class="post-grid view-thumb"')) throw new Error('varsayılan kart tercihi korunmadı');
+    } finally {
+      if (old) await run(env, "INSERT OR REPLACE INTO settings(key,value) VALUES('blog_default_view',?)", old.value);
+      else await run(env, "DELETE FROM settings WHERE key='blog_default_view'");
+      await getSettings(env, true);
+    }
+  } },
+  { module: 'ilan', name: 'Programdaki Arsa/Tarla kategorisi Satılık Arazi sayfasında listelenir', run: async (env) => {
+    await ensureSeed(env); const a = await putListing(env, { title: `${TP} Arsa Menü`, listing_type: 'Satılık', category: 'Arsa' }); const b = await putListing(env, { title: `${TP} Tarla Menü`, listing_type: 'Satılık', category: 'Tarla' }); const c = await putListing(env, { title: `${TP} Kiralık Arsa`, listing_type: 'Kiralık', category: 'Arsa' });
+    try {
+      const h = await (await call(env, '/satilik-arazi')).text();
+      if (!h.includes(`${TP} Arsa Menü`) || !h.includes(`${TP} Tarla Menü`)) throw new Error('arsa/tarla satılık arazide yok');
+      if (h.includes(`${TP} Kiralık Arsa`)) throw new Error('kiralık arsa satılıkta görünüyor');
+      const d = await (await call(env, '/diger-ilanlar')).text(); if (d.includes(`${TP} Arsa Menü`)) throw new Error('arsa “diğer ilanlar”da da görünüyor');
+    } finally { await cleanup(env); }
+  } },
+  { module: 'ilan', name: 'on_home kapalı ilan ana sayfada yok, kategori sayfasında var', run: async (env) => {
+    await ensureSeed(env); await putListing(env, { title: `${TP} Ana Sayfada Yok`, listing_type: 'Satılık', category: 'Villa', on_home: false });
+    try {
+      const home = await (await call(env, '/')).text(); if (home.includes(`${TP} Ana Sayfada Yok`)) throw new Error('ana sayfada görünüyor');
+      const sec = await (await call(env, '/satilik-villa')).text(); if (!sec.includes(`${TP} Ana Sayfada Yok`)) throw new Error('kategori sayfasında yok');
+    } finally { await cleanup(env); }
   } },
   { module: 'blog', name: 'Yazı sayfasında geniş banner görseli var', run: async (env) => {
     await ensureSeed(env); const h = await (await call(env, '/yazi/ticari-arsa-nedir')).text();

@@ -10,7 +10,7 @@ export async function route(request, env, ctx) {
   const url = new URL(request.url);
   const p = url.pathname;
   try {
-    if (p.startsWith('/api/sync/')) return await handleSync(request, env, url);
+    if (p.startsWith('/api/sync/')) { await ensureSeed(env); return await handleSync(request, env, url); }
     if (p.startsWith('/media/') || p.startsWith('/img/')) return await handleMedia(request, env, url);
     // statik varliklar (logo, css, js) ASSETS baglamasindan
     if (/^\/(logo\.png|favicon\.png|favicon\.ico|assets\/|static\/)/.test(p) || /\.(css|js|map|woff2?|svg|webmanifest)$/.test(p)) {

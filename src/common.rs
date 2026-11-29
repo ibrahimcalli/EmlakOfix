@@ -147,6 +147,8 @@ pub struct Portfolio {
     /// Web sitesi yayın durumu: '' | 'Bekliyor' | 'Yayında'
     pub web_status: String,
     pub web_at: String,
+    /// Ana sayfada da gösterilsin mi (kategori sayfasında her zaman görünür)
+    pub web_home: bool,
 }
 
 impl Portfolio {

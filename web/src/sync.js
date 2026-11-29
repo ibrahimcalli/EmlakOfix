@@ -99,7 +99,7 @@ const colorOk = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c || '').trim()) ? Strin
 // ---------------------------------------------------------------- ilan
 const L_TEXT = { title: 200, title_en: 200, title_ru: 200, listing_type: 40, category: 60, district: 80, neighborhood: 100, address: 300, rooms: 30, bathrooms: 30, building_age: 30, floor: 40, total_floors: 30, heating: 60, deed_status: 80, desc_tr: 30000, desc_en: 30000, desc_ru: 30000, agent_name: 100, agent_phone: 40, price_note: 200 };
 const L_NUM = ['lat', 'lon', 'price', 'gross_m2', 'net_m2'];
-const L_BOOL = ['furnished', 'swap_ok', 'credit_ok', 'hide_exact_location'];
+const L_BOOL = ['furnished', 'swap_ok', 'credit_ok', 'hide_exact_location', 'on_home'];
 
 async function uniqueListingSlug(env, base, id) {
   let slug = base;

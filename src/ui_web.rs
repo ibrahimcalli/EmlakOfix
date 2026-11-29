@@ -92,6 +92,7 @@ impl App {
         }
         let id = p.id;
         let mut act: Option<&'static str> = None;
+        let mut home_set: Option<bool> = None;
         panel_box(ui, ti("Web sitesi"), ti("Yayın isteğini portföy sahibi gönderir; yönetici onaylayınca ilan siteye gider ve 'Web yayını' hedefine sayılır."), |ui| {
             ui.horizontal_wrapped(|ui| {
                 for t in &p.tags {
@@ -99,6 +100,10 @@ impl App {
                     badge(ui, t, col);
                 }
             });
+            let mut home = p.web_home;
+            if ui.checkbox(&mut home, ti("Ana sayfada da yayınlansın (kapalıysa yalnızca kategori sayfasında görünür)")).changed() {
+                home_set = Some(home);
+            }
             match p.web_status.as_str() {
                 "Yayında" => {
                     ui.label(RichText::new(format!("{} {}", ti("Web sitesinde yayında —"), p.web_at)).color(Color32::from_rgb(37, 140, 80)).strong());
@@ -133,6 +138,12 @@ impl App {
                 }
             }
         });
+        if let Some(h) = home_set {
+            self.call(move |api| api.post(&format!("/api/portfolios/{id}/web"), &json!({"action": "home", "home": h})), move |app, _| {
+                app.toast(ti("Ana sayfa tercihi kaydedildi."));
+                app.open_detail(id);
+            });
+        }
         if let Some(a) = act {
             self.call(move |api| api.post(&format!("/api/portfolios/{id}/web"), &json!({"action": a})), move |app, _| {
                 app.toast(ti("Web yayın durumu güncellendi."));

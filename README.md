@@ -3,6 +3,18 @@
 Rust (egui + SQLite + tiny_http) ile yazılmış, Windows ve Linux'ta çalışan emlak ofisi masaüstü programı.
 Yalnızca ofis içi kullanım içindir; tek bir ana bilgisayar sunucu olur, diğer bilgisayarlar ağdan bağlanır.
 
+## Sürüm 1.9.1
+
+- İlanın ana sayfada gösterilmesini masaüstünden ve web yönetiminden seçme.
+- Arsa/Tarla gibi kategorileri doğru ilan sayfalarında birlikte listeleme.
+- Blog için varsayılan liste/kart görünümü ve elle görünüm değiştirme.
+- Mevcut kayıtlara `web_home` / `on_home` alanlarını ekleyen şema geçişleri.
+- GitHub Actions üzerinden Windows kurulum sihirbazı üretme iş akışı.
+
+Cloudflare D1 bağlantısının mevcut kimliği korunur. `web/schema_sifirla.sql`
+yalnızca verileri silerek temiz kurulum yapmak içindir; normal güncellemede
+çalıştırılmaz.
+
 ## Özellikler
 - Kullanıcı girişi, roller (yönetici / müdür / çalışan); CRM kayıtları yalnızca yöneticiye görünür
 - Portföy formu (fotoğraf, konum), küçük resim / liste görünümü (boyutlanabilir), Muğla ilçe-mahalle verisi

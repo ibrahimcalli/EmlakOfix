@@ -1,16 +1,16 @@
 // İlk çalıştırmada varsayılan menü, sayfa, etiket, kategori, banner ve yazıları ekler (tek seferlik, yarışa dayanıklı).
-import { run, first, scalar, batch } from './env.js';
+import { run, first, scalar, batch, all } from './env.js';
 import { slugify, nowIso } from './util.js';
 import { sanitizeHtml } from './sanitize.js';
 import POSTS from '../seed/posts.js';
 
 export const SEED_MENU = [
   { label: 'ANA SAYFA', en: 'HOME', ru: 'ГЛАВНАЯ', kind: 'home', target: '', slug: '' },
-  { label: 'SATILIK VİLLA', en: 'VILLAS FOR SALE', ru: 'ВИЛЛЫ НА ПРОДАЖУ', kind: 'listings', target: 'Satılık|Villa', slug: 'satilik-villa' },
-  { label: 'SATILIK DAİRE', en: 'APARTMENTS FOR SALE', ru: 'КВАРТИРЫ НА ПРОДАЖУ', kind: 'listings', target: 'Satılık|Daire', slug: 'satilik-daire' },
-  { label: 'SATILIK ARAZİ', en: 'LAND FOR SALE', ru: 'ЗЕМЕЛЬНЫЕ УЧАСТКИ', kind: 'listings', target: 'Satılık|Arazi', slug: 'satilik-arazi' },
-  { label: 'KİRALIK VİLLA', en: 'VILLAS FOR RENT', ru: 'ВИЛЛЫ В АРЕНДУ', kind: 'listings', target: 'Kiralık|Villa', slug: 'kiralik-villa' },
-  { label: 'KİRALIK DAİRE', en: 'APARTMENTS FOR RENT', ru: 'КВАРТИРЫ В АРЕНДУ', kind: 'listings', target: 'Kiralık|Daire', slug: 'kiralik-daire' },
+  { label: 'SATILIK VİLLA', en: 'VILLAS FOR SALE', ru: 'ВИЛЛЫ НА ПРОДАЖУ', kind: 'listings', target: 'Satılık|Villa,Müstakil Ev', slug: 'satilik-villa' },
+  { label: 'SATILIK DAİRE', en: 'APARTMENTS FOR SALE', ru: 'КВАРТИРЫ НА ПРОДАЖУ', kind: 'listings', target: 'Satılık|Daire,Dubleks / Tripleks,Rezidans', slug: 'satilik-daire' },
+  { label: 'SATILIK ARAZİ', en: 'LAND FOR SALE', ru: 'ЗЕМЕЛЬНЫЕ УЧАСТКИ', kind: 'listings', target: 'Satılık|Arsa,Tarla,Zeytinlik / Bağ-Bahçe,Arazi', slug: 'satilik-arazi' },
+  { label: 'KİRALIK VİLLA', en: 'VILLAS FOR RENT', ru: 'ВИЛЛЫ В АРЕНДУ', kind: 'listings', target: 'Kiralık|Villa,Müstakil Ev', slug: 'kiralik-villa' },
+  { label: 'KİRALIK DAİRE', en: 'APARTMENTS FOR RENT', ru: 'КВАРТИРЫ В АРЕНДУ', kind: 'listings', target: 'Kiralık|Daire,Dubleks / Tripleks,Rezidans', slug: 'kiralik-daire' },
   { label: 'DİĞER İLANLAR', en: 'OTHER LISTINGS', ru: 'ДРУГИЕ ОБЪЯВЛЕНИЯ', kind: 'listings', target: '*|*', slug: 'diger-ilanlar' },
   { label: 'BLOG', en: 'BLOG', ru: 'БЛОГ', kind: 'blog', target: '', slug: 'blog' },
   { label: 'HAKKIMIZDA', en: 'ABOUT US', ru: 'О НАС', kind: 'page', target: 'hakkimizda', slug: 'hakkimizda' },
@@ -69,10 +69,27 @@ async function ensureV2(env) {
   if (st.length) await batch(env, st);
 }
 
+// Tek seferlik: listings.on_home sutunu + menu hedeflerini programdaki kategori adlarina (Arsa, Tarla...) uyumlu hale getirir.
+const MENU_V3 = {
+  'satilik-arazi': ['Satılık|Arazi', 'Satılık|Arsa,Tarla,Zeytinlik / Bağ-Bahçe,Arazi'],
+  'satilik-villa': ['Satılık|Villa', 'Satılık|Villa,Müstakil Ev'],
+  'satilik-daire': ['Satılık|Daire', 'Satılık|Daire,Dubleks / Tripleks,Rezidans'],
+  'kiralik-villa': ['Kiralık|Villa', 'Kiralık|Villa,Müstakil Ev'],
+  'kiralik-daire': ['Kiralık|Daire', 'Kiralık|Daire,Dubleks / Tripleks,Rezidans'],
+};
+async function ensureV3(env) {
+  if (await first(env, "SELECT value FROM settings WHERE key='menu_v3'")) return;
+  const cols = await all(env, 'PRAGMA table_info(listings)');
+  if (!cols.some((c) => c.name === 'on_home')) await run(env, 'ALTER TABLE listings ADD COLUMN on_home INTEGER NOT NULL DEFAULT 1');
+  const st = Object.entries(MENU_V3).map(([slug, [from, to]]) => ['UPDATE menu_items SET target=? WHERE slug=? AND target=?', to, slug, from]);
+  st.push(["INSERT OR IGNORE INTO settings(key,value) VALUES('menu_v3',?)", nowIso()]);
+  await batch(env, st);
+}
+
 export async function ensureSeed(env) {
   if (seeded.has(env)) return { seeded: false };
   const done = await first(env, "SELECT value FROM settings WHERE key='seeded'");
-  if (done) { await ensureV2(env); seeded.add(env); return { seeded: false }; }
+  if (done) { await ensureV2(env); await ensureV3(env); seeded.add(env); return { seeded: false }; }
   // Yarış: yalnız 'seeded' satırını ilk ekleyen (changes=1) tohumlar.
   const claim = await run(env, "INSERT OR IGNORE INTO settings(key,value) VALUES('seeded',?)", nowIso());
   const won = claim && claim.meta ? claim.meta.changes === 1 : true;
@@ -96,7 +113,7 @@ export async function ensureSeed(env) {
       st.push(['INSERT OR IGNORE INTO posts(slug,category_id,title,excerpt,body,image,status,author,source,published_at,updated_at) VALUES(?,COALESCE((SELECT id FROM blog_categories WHERE slug=?),0),?,?,?,\'\',\'yayinda\',?,\'import\',?,?)', p.slug, slugify(cat ? cat.name : p.category, 80), p.title, p.excerpt, body, 'İbrahim Çallı', p.published_at || now, now]);
     }
     await batch(env, st);
-    await ensureV2(env);
+    await ensureV2(env); await ensureV3(env);
     return { seeded: true };
   } catch (e) {
     try { await run(env, "DELETE FROM settings WHERE key='seeded'"); } catch { /* yoksay */ }

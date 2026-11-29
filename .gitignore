@@ -24,6 +24,15 @@ id_rsa*
 id_ed25519*
 secrets*
 *.token
+*.gizli
+*.priv
+imza_anahtar*
+
+# Kullanıcıya özel veriler (çevrimdışı harita, arka plan, önbellek)
+cevrimdisi_haritalar/
+arkaplan.jpg
+karolar/
+emlak_veri_*/
 
 # Üretilmiş paketler / ikili dosyalar (GitHub Releases kullanın)
 *.zip
@@ -37,3 +46,6 @@ emlak-ofis-*-linux-*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Derleme ciktilari
+cikti/

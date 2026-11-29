@@ -149,6 +149,9 @@ function splitTarget(target) {
   const [a = '', b = ''] = String(target || '').split('|').map((x) => x.trim());
   return [a, b];
 }
+// Kategori alani virgulle birden cok kategori icerebilir: "Arsa,Tarla,Zeytinlik / Bağ-Bahçe"
+const catList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+const catWhere = (v, a) => { const l = catList(v); if (l.length === 1) { a.push(l[0]); return 'l.category=?'; } a.push(...l); return `l.category IN (${l.map(() => '?').join(',')})`; };
 async function queryListings(env, pc, f, base = {}) {
   const s = pc.s;
   const w = [visWhere(s)];
@@ -156,7 +159,8 @@ async function queryListings(env, pc, f, base = {}) {
   const type = base.type || f.type;
   const cat = base.cat || f.cat;
   if (type) { w.push('l.listing_type=?'); a.push(type); }
-  if (cat) { w.push('l.category=?'); a.push(cat); }
+  if (cat) w.push(catWhere(cat, a));
+  if (base.home) w.push('l.on_home=1');
   if (f.district) { w.push('l.district=?'); a.push(f.district); }
   if (f.min) { w.push('l.price>=?'); a.push(f.min); }
   if (f.max) { w.push('l.price<=?'); a.push(f.max); }
@@ -173,7 +177,7 @@ async function queryListings(env, pc, f, base = {}) {
       if (ta === '*' && tb === '*') continue;
       const parts = [];
       if (ta && ta !== '*') { parts.push('l.listing_type=?'); a.push(ta); }
-      if (tb && tb !== '*') { parts.push('l.category=?'); a.push(tb); }
+      if (tb && tb !== '*') parts.push(catWhere(tb, a));
       if (parts.length) w.push(`NOT (${parts.join(' AND ')})`);
     }
   }
@@ -276,7 +280,7 @@ async function homePage(request, env, url, pc) {
   const f = parseFilters(url, s);
   const { view, set } = resolveView(request, url, s);
   const banners = await all(env, 'SELECT * FROM banners WHERE visible=1 ORDER BY sort_key, id');
-  const res = await queryListings(env, pc, f);
+  const res = await queryListings(env, pc, f, { home: true });
   const { ch, tagMap } = await listingPageCommon(env, pc, f);
   const blogN = clamp(sInt(s, 'home_blog_count', 3), 0, 12);
   let blogHtml = '';
@@ -465,15 +469,16 @@ async function blogList(env, url, pc, catSlug) {
   const pages = Math.max(1, Math.ceil(total / per));
   const page = clamp(toInt(url.searchParams.get('page'), 1), 1, pages);
   const posts = await all(env, `SELECT * FROM posts WHERE ${where} ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?`, ...args, per, (page - 1) * per);
-  const bview = url.searchParams.get('view') === 'list' ? 'list' : 'thumb';
+  const requestedView = url.searchParams.get('view');
+  const bview = requestedView === 'thumb' || requestedView === 'list' ? requestedView : (s.blog_default_view === 'thumb' ? 'thumb' : 'list');
   const title = cat ? pickLang(cat, 'name', lang) : (s.blog_title || t(lang, 'blog'));
   const basePath = cat ? `/blog/${encodeURIComponent(cat.slug)}` : '/blog';
-  const vtoggle = html`<div class="view-toggle" role="group" aria-label="${t(lang, 'view_thumb')} / ${t(lang, 'view_list')}"><a href="${href(pc, basePath)}" class="vt vt-thumb${bview === 'thumb' ? ' on' : ''}" aria-label="${t(lang, 'view_thumb')}" title="${t(lang, 'view_thumb')}"${bview === 'thumb' ? raw(' aria-current="true"') : ''}>▦</a><a href="${href(pc, basePath)}?view=list" class="vt vt-list${bview === 'list' ? ' on' : ''}" aria-label="${t(lang, 'view_list')}" title="${t(lang, 'view_list')}"${bview === 'list' ? raw(' aria-current="true"') : ''}>☰</a></div>`;
+  const vtoggle = html`<div class="view-toggle" role="group" aria-label="${t(lang, 'view_thumb')} / ${t(lang, 'view_list')}"><a href="${href(pc, basePath)}?view=thumb" class="vt vt-thumb${bview === 'thumb' ? ' on' : ''}" aria-label="${t(lang, 'view_thumb')}" title="${t(lang, 'view_thumb')}"${bview === 'thumb' ? raw(' aria-current="true"') : ''}>▦</a><a href="${href(pc, basePath)}${s.blog_default_view === 'thumb' ? '?view=list' : ''}" class="vt vt-list${bview === 'list' ? ' on' : ''}" aria-label="${t(lang, 'view_list')}" title="${t(lang, 'view_list')}"${bview === 'list' ? raw(' aria-current="true"') : ''}>☰</a></div>`;
   const body = html`${crumbs(pc, cat ? [[t(lang, 'home'), href(pc, '/')], [s.blog_title || t(lang, 'blog'), href(pc, '/blog')], [title, '']] : [[t(lang, 'home'), href(pc, '/')], [title, '']])}
 <h1 class="page-title">${title}</h1>
 ${cats.length ? html`<ul class="chips" aria-label="${t(lang, 'w_categories')}"><li><a href="${href(pc, '/blog')}"${!cat ? raw(' aria-current="page"') : ''}>${t(lang, 'blog_all')}</a></li>${cats.map((c) => html`<li><a href="${href(pc, `/blog/${encodeURIComponent(c.slug)}`)}"${cat && cat.id === c.id ? raw(' aria-current="page"') : ''}>${pickLang(c, 'name', lang)}</a></li>`)}</ul>` : ''}
 ${posts.length ? html`${vtoggle}<div class="post-grid view-${bview}">${posts.map((p) => postCardHtml(pc, p, catMap))}</div>` : html`<p class="empty">${t(lang, 'blog_empty')}</p>`}
-${paginationHtml(pc, basePath, bview === 'list' ? { view: 'list' } : {}, page, pages)}`;
+${paginationHtml(pc, basePath, bview !== (s.blog_default_view === 'thumb' ? 'thumb' : 'list') ? { view: bview } : {}, page, pages)}`;
   return respond(pc, 200, { title, path: basePath, body, sidebar: await buildSidebar(env, pc, 'blog'), canonicalSearch: page > 1 ? qs({ page }) : '', bodyClass: 'p-blog' });
 }
 
