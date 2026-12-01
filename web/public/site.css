@@ -1,3 +1,4 @@
+
 /* sahibindenfethiye.com.tr — genel site (mobil öncelikli). Renkler/yazı tipleri tema ayarlarından (CSS değişkenleri) gelir. */
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -206,7 +207,7 @@ ul.chips a[aria-current],ul.chips a.on,ul.chips a.active{background:var(--accent
 
 
 /* LG webOS / yatay sunum ekranlari: mobil tarayici dar viewport bildirse de menuyu yatay tut. */
-@media (orientation:landscape) and (min-height:500px){
+@media screen and (orientation:landscape) and (min-width:700px){
  .hdr-row{flex-wrap:wrap;gap:.5rem}
  .nav-toggle{display:none!important}
  .nav{display:block!important;width:auto;order:0;margin-left:auto;flex:1 1 70%;min-width:0}
