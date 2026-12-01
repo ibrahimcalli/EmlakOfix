@@ -1,9 +1,9 @@
+
 // Genel site iskeleti ve ortak parcalar: <head>, ustbilgi, menu, altbilgi, kartlar, sayfalama, guvenlik basliklari.
 import { esc, html, raw, safeUrl, slugify, fmtPrice, fmtInt, parseJson, stripTags, truncate, fmtDate } from './util.js';
 import { t, LANGS, LANG_SHORT, LANG_NAMES, HTML_LANG, OG_LOCALE } from './i18n.js';
-import { themeCss, fontLinks, badgeStyle } from './theme.js';
+export const ASSET_V = '4';
 
-export const ASSET_V = '3';
 export const SOCIALS = [
   ['facebook', 'Facebook', 'FB'], ['instagram', 'Instagram', 'IG'], ['youtube', 'YouTube', 'YT'], ['linkedin', 'LinkedIn', 'IN'],
   ['twitter', 'X / Twitter', 'X'], ['pinterest', 'Pinterest', 'PI'], ['tiktok', 'TikTok', 'TT'],
