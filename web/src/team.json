@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cuneyt",
+    "name": "Cüneyt Günal",
+    "phone": "05335199330",
+    "email": "cfgayrimenkul@gmail.com",
+    "role": "Şirket kurucusu"
+  },
+  {
+    "id": "ibrahim",
+    "name": "İbrahim ÇALLI",
+    "phone": "05324021434",
+    "email": "cfgayrimenkul@hotmail.com",
+    "role": "Ofis sorumlusu"
+  },
+  {
+    "id": "kenan",
+    "name": "Kenan ARSLAN",
+    "phone": "05394472300",
+    "email": "kenanarslan651@gmail.com",
+    "role": "Broker"
+  }
+]

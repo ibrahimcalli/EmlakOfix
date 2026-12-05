@@ -346,6 +346,17 @@ impl App {
             card_frame(ui.style()).inner_margin(12.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new(ti("1. Temel bilgiler")).size(17.0).strong());
+                ui.horizontal(|ui| {
+                    ui.label(ti("Portföy sahibi"));
+                    let profile = self.form.p.agent_profile.get_or_insert_with(String::new);
+                    let members = crate::common::team();
+                    let fallback = ti("Kaydı oluşturan kişi");
+                    let selected = members.iter().find(|m| m.id == *profile).map(|m| m.name.as_str()).unwrap_or(fallback);
+                    egui::ComboBox::from_id_salt("portfolio_agent").selected_text(selected).show_ui(ui, |ui| {
+                        ui.selectable_value(profile, String::new(), fallback);
+                        for m in members { ui.selectable_value(profile, m.id.clone(), m.name.as_str()); }
+                    });
+                });
                 egui::Grid::new("f_basic").num_columns(2).spacing([14.0, 8.0]).show(ui, |ui| {
                     ui.label(ti("Başlık *"));
                     ui.add(egui::TextEdit::singleline(&mut self.form.p.title).hint_text(ti("Örn: Çalış'ta deniz manzaralı 3+1 daire")).desired_width(520.0));

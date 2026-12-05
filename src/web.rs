@@ -22,6 +22,7 @@ fn set_last(s: String) {
 
 pub fn ensure_columns(db: &Db) -> R<()> {
     for (t, c, def) in [
+        ("portfolios", "agent_profile", "TEXT NOT NULL DEFAULT ''"),
         ("portfolios", "tags", "TEXT NOT NULL DEFAULT ''"),
         ("portfolios", "web_status", "TEXT NOT NULL DEFAULT ''"),
         ("portfolios", "web_at", "TEXT NOT NULL DEFAULT ''"),
@@ -138,6 +139,7 @@ fn collect(db: &Db, id: i64) -> Option<Job> {
     let mut st = db.conn.prepare("SELECT id,full FROM photos WHERE portfolio_id=?1 ORDER BY position,id").ok()?;
     let photos: Vec<(i64, Vec<u8>)> = st.query_map(params![id], |r| Ok((r.get(0)?, r.get(1)?))).ok()?.filter_map(|x| x.ok()).collect();
     let tags: Vec<String> = s("tags").split(';').filter(|x| !x.is_empty()).map(String::from).collect();
+    let assigned = crate::common::team().iter().find(|member| Some(member.id.as_str()) == p["agent_profile"].as_str());
     let meta = json!({
         "id": id, "title": s("title"), "title_en": "", "title_ru": "",
         "listing_type": s("listing_type"), "category": s("category"), "district": s("district"), "neighborhood": s("neighborhood"), "address": s("address"),
@@ -145,7 +147,7 @@ fn collect(db: &Db, id: i64) -> Option<Job> {
         "gross_m2": f("gross_m2"), "net_m2": f("net_m2"), "rooms": s("rooms"), "building_age": s("building_age"), "floor": s("floor"), "total_floors": s("total_floors"),
         "heating": s("heating"), "deed_status": s("deed_status"), "furnished": b("furnished"), "swap_ok": b("swap_ok"), "credit_ok": b("credit_ok"),
         "desc_tr": s("description"), "desc_en": s("description_en"), "desc_ru": s("description_ru"),
-        "tags": tags, "photo_count": photos.len(), "agent_name": s("agent_name"), "agent_phone": s("agent_phone"),
+        "tags": tags, "photo_count": photos.len(), "agent_name": assigned.map(|m| m.name.clone()).unwrap_or_else(|| s("agent_name")), "agent_phone": assigned.map(|m| m.phone.clone()).unwrap_or_else(|| s("agent_phone")),
         "prog_status": s("status"), "published_at": s("web_at"), "on_home": p["web_home"].as_i64().unwrap_or(1) != 0,
     });
     Some(Job { id, meta, photos })

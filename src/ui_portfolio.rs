@@ -611,6 +611,9 @@ impl App {
                 .small()
                 .color(muted()),
         );
+        if let Some(member) = crate::common::team().iter().find(|m| Some(m.id.as_str()) == p.agent_profile.as_deref()) {
+            ui.label(format!("Portföy sahibi: {} • {}", member.name, member.phone));
+        }
         if !p.published_at.is_empty() {
             ui.label(RichText::new(format!("Yayına alınma: {}", dt_tr(&p.published_at))).small().color(muted()));
         }

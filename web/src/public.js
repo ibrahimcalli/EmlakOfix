@@ -1,4 +1,5 @@
 // Genel site: ana sayfa, ilan listeleri/detay, blog, sayfalar, iletisim formu, sitemap, robots, bakim modu.
+import team from './team.json' with { type: 'json' };
 import { all, first, run, scalar } from './env.js';
 import {
   esc, html, raw, safeUrl, fmtInt, fmtDate, parseJson, toInt, toNum, truthy, stripTags, truncate, clamp,
@@ -403,7 +404,8 @@ async function listingDetail(env, url, pc, slug, ctx) {
     ${photos.length > 1 ? html`<ul class="g-thumbs">${photos.map((n, i) => html`<li><button type="button" data-i="${i}" aria-label="${t(lang, 'photo_n', i + 1, photos.length)}"${i === 0 ? raw(' aria-current="true"') : ''}><img src="${photoUrl(l.id, n)}" alt="" width="120" height="90" loading="lazy" decoding="async"></button></li>`)}</ul>` : ''}
   </div>`
     : html`<div class="gallery empty"><span>${t(lang, 'no_photo')}</span>${statusRibbon(pc, l)}</div>`;
-  const wa = waDigits(s.whatsapp || l.agent_phone);
+  const member = team.find(person => person.phone === l.agent_phone && person.name.toLocaleLowerCase('tr') === (l.agent_name || '').toLocaleLowerCase('tr'));
+  const wa = waDigits(l.agent_phone || s.whatsapp);
   const phone = l.agent_phone || s.phone;
   const waText = t(lang, 'wa_text', l.id, pageUrl);
   const shareText = encodeURIComponent(`${title} ${pageUrl}`);
@@ -425,7 +427,7 @@ async function listingDetail(env, url, pc, slug, ctx) {
       ${l.price_note ? html`<p class="d-note">${l.price_note}</p>` : ''}
       ${sold ? html`<p class="notice err">${t(lang, 'sold_note')}</p>` : ''}
       <div class="d-actions">${wa ? html`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">${t(lang, 'whatsapp')}</a>` : ''}${phone ? html`<a class="btn" href="${telHref(phone)}">${t(lang, 'call')}: ${phone}</a>` : ''}</div>
-      ${l.agent_name ? html`<p class="d-agent">${l.agent_name}</p>` : ''}
+      ${member ? profileCard(member, s) : l.agent_name ? html`<p class="d-agent">${l.agent_name}</p>` : ''}
       <div class="d-share"><span>${t(lang, 'share')}:</span>
         <a href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener">WhatsApp</a>
         <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}" target="_blank" rel="noopener">Facebook</a>
@@ -507,17 +509,30 @@ ${related.length ? html`<section class="related"><h2 class="sec-title">${t(lang,
 }
 
 // ---------- sayfalar
+function profileCard(person, settings) {
+  const photo = safeUrl(settings['portrait_' + person.id]) || '/assets/team/' + person.id + '.jpg';
+  return html`<section class="staff-card"><img src="${photo}" alt="${person.name}" width="160" height="180" loading="lazy">
+    <div><h3>${person.name}</h3><p>${person.role}</p>
+    <a href="${telHref(person.phone)}">${person.phone}</a><a href="mailto:${person.email}">${person.email}</a></div></section>`;
+}
+
 async function staticPage(env, url, pc, slug) {
   const lang = pc.lang;
   const pg = await first(env, 'SELECT * FROM pages WHERE slug=? AND visible=1', slug);
   const isContact = slug === 'iletisim';
   if (!pg && !isContact) return notFound(pc);
   const title = pg ? pickLang(pg, 'title', lang) : t(lang, 'contact');
-  const bodyHtml = pg ? sanitizeHtml(pickLang(pg, 'body', lang)) : '';
+  let bodyHtml = pg ? sanitizeHtml(pickLang(pg, 'body', lang)) : '';
   const s = pc.s;
   const wa = waDigits(s.whatsapp);
+  let profiles = '';
+  if (slug === 'hakkimizda') {
+    // Replace only the standard contact list stored by the previous release.
+    bodyHtml = bodyHtml.replace(/<h2>Ekibimiz<\/h2>\s*<ul>\s*<li><strong>Cüneyt Günal[^]*?<\/ul>/i, '');
+    profiles = html`<section><h2>${({en:'Our team',ru:'Наша команда'})[lang] || 'Ekibimiz'}</h2><div class="staff-grid">${team.map(person => profileCard(person, s))}</div></section>`;
+  }
   const contact = isContact ? html`<div class="contact-grid"><div><h2>${t(lang, 'contact_info')}</h2><ul class="w-list w-contact">${s.phone ? html`<li>${t(lang, 'phone')}: <a href="${telHref(s.phone)}">${s.phone}</a></li>` : ''}${wa ? html`<li><a href="https://wa.me/${wa}" rel="noopener" target="_blank">${t(lang, 'whatsapp')}</a></li>` : ''}${s.email ? html`<li>${t(lang, 'email')}: <a href="mailto:${s.email}">${s.email}</a></li>` : ''}${s.address ? html`<li>${t(lang, 'address')}: ${s.address}</li>` : ''}</ul></div><div><h2>${t(lang, 'contact_us')}</h2>${contactForm(pc, { next: href(pc, '/iletisim'), url })}</div></div>` : '';
-  const body = html`${crumbs(pc, [[t(lang, 'home'), href(pc, '/')], [title, '']])}<article class="page"><h1 class="page-title">${title}</h1><div class="rich">${raw(bodyHtml)}</div>${contact}</article>`;
+  const body = html`${crumbs(pc, [[t(lang, 'home'), href(pc, '/')], [title, '']])}<article class="page"><h1 class="page-title">${title}</h1><div class="rich">${raw(bodyHtml)}</div>${profiles}${contact}</article>`;
   return respond(pc, 200, { title, desc: stripTags(bodyHtml), path: `/${encodeURIComponent(slug)}`, body, sidebar: await buildSidebar(env, pc, 'blog'), bodyClass: 'p-page' });
 }
 

@@ -593,10 +593,11 @@ impl Db {
         let mut st = self.conn.prepare("SELECT id FROM photos WHERE portfolio_id=?1 ORDER BY position,id")?;
         p.photos = st.query_map(params![id], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
         p.tags = crate::web::get_tags(self, id);
-        if let Ok((ws, wa, wh)) = self.conn.query_row("SELECT web_status,web_at,web_home FROM portfolios WHERE id=?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))) {
+        if let Ok((ws, wa, wh, agent)) = self.conn.query_row("SELECT web_status,web_at,web_home,agent_profile FROM portfolios WHERE id=?1", params![id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))) {
             p.web_status = ws;
             p.web_at = wa;
             p.web_home = wh != 0;
+            p.agent_profile = Some(agent);
         }
         if me.is_admin() {
             if let Some(cid) = p.crm_id {
@@ -652,13 +653,13 @@ impl Db {
         let crm = self.upsert_contact(me.id, &p.owner_name, &p.owner_phone, &p.owner_email, &p.owner_note)?;
         let now = now_str();
         self.conn.execute(
-            "INSERT INTO portfolios(title,listing_type,category,district,neighborhood,address,lat,lon,price,currency,gross_m2,net_m2,rooms,building_age,floor,total_floors,heating,deed_status,furnished,swap_ok,credit_ok,description,status,crm_id,creator_id,created_at,updated_at,published_at,closed_at,description_en,description_ru) \
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?26,?27,?28,?29,?30)",
+            "INSERT INTO portfolios(title,listing_type,category,district,neighborhood,address,lat,lon,price,currency,gross_m2,net_m2,rooms,building_age,floor,total_floors,heating,deed_status,furnished,swap_ok,credit_ok,description,status,crm_id,creator_id,created_at,updated_at,published_at,closed_at,description_en,description_ru,agent_profile) \
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?26,?27,?28,?29,?30,COALESCE(?31,''))",
             params![
                 p.title.trim(), p.listing_type, p.category, p.district, p.neighborhood, p.address.trim(), p.lat, p.lon,
                 p.price, p.currency, p.gross_m2, p.net_m2, p.rooms, p.building_age.trim(), p.floor.trim(), p.total_floors.trim(),
                 p.heating, p.deed_status, p.furnished as i64, p.swap_ok as i64, p.credit_ok as i64, p.description.trim(),
-                status, crm, me.id, now, published, closed, p.description_en.trim(), p.description_ru.trim()
+                status, crm, me.id, now, published, closed, p.description_en.trim(), p.description_ru.trim(), p.agent_profile
             ],
         )?;
         let id = self.conn.last_insert_rowid();
@@ -699,12 +700,12 @@ impl Db {
             }
         }
         self.conn.execute(
-            "UPDATE portfolios SET title=?2,listing_type=?3,category=?4,district=?5,neighborhood=?6,address=?7,lat=?8,lon=?9,price=?10,currency=?11,gross_m2=?12,net_m2=?13,rooms=?14,building_age=?15,floor=?16,total_floors=?17,heating=?18,deed_status=?19,furnished=?20,swap_ok=?21,credit_ok=?22,description=?23,status=?24,crm_id=?25,updated_at=?26,published_at=?27,closed_at=?28,description_en=?29,description_ru=?30 WHERE id=?1",
+            "UPDATE portfolios SET title=?2,listing_type=?3,category=?4,district=?5,neighborhood=?6,address=?7,lat=?8,lon=?9,price=?10,currency=?11,gross_m2=?12,net_m2=?13,rooms=?14,building_age=?15,floor=?16,total_floors=?17,heating=?18,deed_status=?19,furnished=?20,swap_ok=?21,credit_ok=?22,description=?23,status=?24,crm_id=?25,updated_at=?26,published_at=?27,closed_at=?28,description_en=?29,description_ru=?30,agent_profile=COALESCE(?31,agent_profile) WHERE id=?1",
             params![
                 id, p.title.trim(), p.listing_type, p.category, p.district, p.neighborhood, p.address.trim(), p.lat, p.lon,
                 p.price, p.currency, p.gross_m2, p.net_m2, p.rooms, p.building_age.trim(), p.floor.trim(), p.total_floors.trim(),
                 p.heating, p.deed_status, p.furnished as i64, p.swap_ok as i64, p.credit_ok as i64, p.description.trim(),
-                status, crm, now_str(), published, closed, p.description_en.trim(), p.description_ru.trim()
+                status, crm, now_str(), published, closed, p.description_en.trim(), p.description_ru.trim(), p.agent_profile
             ],
         )?;
         if (old_price - p.price).abs() > 0.004 || old_cur != p.currency {

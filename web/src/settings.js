@@ -1,4 +1,5 @@
 // Tum site ayarlari: tanimlar (admin formu bu listeden otomatik uretilir) + okuma/yazma.
+import team from './team.json' with { type: 'json' };
 import { all, run } from './env.js';
 import { toInt, truthy } from './util.js';
 
@@ -21,6 +22,7 @@ export const SETTING_DEFS = [
   { key: 'analytics_id', group: 'Genel', label: 'Google Analytics kimliği (G-XXXX)', type: 'text', def: '' },
   { key: 'maintenance_mode', group: 'Genel', label: 'Bakım modu (ziyaretçiye kapalı)', type: 'bool', def: '0' },
   { key: 'maintenance_text', group: 'Genel', label: 'Bakım modu metni', type: 'textarea', def: 'Sitemiz kısa süreliğine bakımda. Lütfen daha sonra tekrar deneyin.' },
+  ...team.map(person => ({ key: 'portrait_' + person.id, group: 'İletişim', label: person.name + ' profil fotoğrafı', type: 'image', def: '/assets/team/' + person.id + '.jpg' })),
   // ---- İletişim
   { key: 'phone', group: 'İletişim', label: 'Telefon', type: 'text', def: '+90 541 885 58 66' },
   { key: 'whatsapp', group: 'İletişim', label: 'WhatsApp numarası (905xxxxxxxxx)', type: 'text', def: '905418855866' },

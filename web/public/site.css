@@ -225,3 +225,10 @@ ul.chips a[aria-current],ul.chips a.on,ul.chips a.active{background:var(--accent
  .f-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
  .f-q,.f-actions{grid-column:span 2}
 }
+
+.staff-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.staff-card{overflow:hidden;border:1px solid var(--border,#ddd);border-radius:12px;background:var(--surface,#fff);min-width:0}
+.staff-card img{display:block;width:100%;height:auto;aspect-ratio:4/4.5;object-fit:cover;object-position:center 25%}
+.staff-card div{padding:1rem}.staff-card h3,.staff-card p{margin:0 0 .45rem}.staff-card a{display:block;overflow-wrap:anywhere}
+.d-box .staff-card{margin-block:1rem;display:flex;align-items:center}.d-box .staff-card img{width:80px}
+@media(max-width:720px){.staff-grid{grid-template-columns:1fr}.staff-grid .staff-card{display:flex;align-items:center}.staff-grid .staff-card img{width:30%;max-width:155px}}

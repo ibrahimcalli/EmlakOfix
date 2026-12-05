@@ -1171,7 +1171,7 @@ dependencies = [
 
 [[package]]
 name = "emlak-ofis"
-version = "1.9.1"
+version = "1.9.2"
 dependencies = [
  "arboard",
  "argon2",

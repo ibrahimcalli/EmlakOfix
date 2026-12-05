@@ -1,6 +1,18 @@
 //! Sunucu ve istemcinin ortak kullandığı veri yapıları ve sabitler.
 use serde::{Deserialize, Serialize};
 
+#[derive(Deserialize)]
+pub struct TeamMember {
+    pub id: String,
+    pub name: String,
+    pub phone: String,
+}
+
+pub fn team() -> &'static [TeamMember] {
+    static TEAM: std::sync::OnceLock<Vec<TeamMember>> = std::sync::OnceLock::new();
+    TEAM.get_or_init(|| serde_json::from_str(include_str!("../web/src/team.json")).expect("team.json"))
+}
+
 pub const DEFAULT_PORT: u16 = 7878;
 pub const DISCOVERY_PORT: u16 = 47862;
 pub const APP_NAME: &str = "Emlak Ofis";
@@ -146,6 +158,7 @@ pub struct Portfolio {
     pub tags: Vec<String>,
     /// Web sitesi yayın durumu: '' | 'Bekliyor' | 'Yayında'
     pub web_status: String,
+    pub agent_profile: Option<String>,
     pub web_at: String,
     /// Ana sayfada da gösterilsin mi (kategori sayfasında her zaman görünür)
     pub web_home: bool,
