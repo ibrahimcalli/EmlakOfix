@@ -236,7 +236,7 @@ function listingsBlock(pc, request, url, res, f, view, tagMap, basePath, ch, opt
     : html`<p class="empty">${t(lang, 'no_results')}</p>`;
   return html`<section class="listings" id="ilanlar" aria-label="${t(lang, 'listings')}">
   ${opts.heading ? html`<h2 class="sec-title">${opts.heading}</h2>` : ''}
-  ${opts.filter === false ? '' : filterBar(pc, f, ch, basePath, opts.fixed || {})}
+
   <div class="toolbar"><p class="count">${t(lang, 'results', fmtInt(res.total, lang))}</p>
     <label class="sort"><span>${t(lang, 'sort')}</span><select name="sort" form="ff" data-autosubmit>${SORTS.map((x) => opt(x, t(lang, `sort_${x}`), f.sort))}</select></label>${toggle}</div>
   ${grid}
@@ -299,7 +299,7 @@ ${blogHtml}`;
   const side = await buildSidebar(env, pc, 'listings');
   const extra = set ? { 'set-cookie': cookie('lv', view, { maxAge: 31536000 }), 'cache-control': 'private, no-cache' } : {};
   return respond(pc, 200, {
-    isHome: true, title: s.site_name, path: '/', body, sidebar: side, hero: heroHtml(pc, banners), bodyClass: 'p-home',
+    isHome: true, title: s.site_name, path: '/', body, leftSidebar: filterBar(pc, f, ch, '/', {}), sidebar: side, hero: heroHtml(pc, banners), bodyClass: 'p-home',
     noindex: hasFilter(f), canonicalSearch: res.page > 1 && !hasFilter(f) ? qs({ page: res.page }) : '',
     image: s.logo_url ? mediaUrl(s.logo_url) : '',
   }, 200 && extra);
@@ -321,7 +321,7 @@ async function menuListingPage(request, env, url, pc, item) {
 ${listingsBlock(pc, request, url, res, f, view, tagMap, `/${slug}`, ch, { fixed: { type: !!base.type || others, cat: !!base.cat || others } })}`;
   const side = await buildSidebar(env, pc, 'listings');
   const extra = set ? { 'set-cookie': cookie('lv', view, { maxAge: 31536000 }), 'cache-control': 'private, no-cache' } : {};
-  return respond(pc, 200, { title, path: `/${slug}`, body, sidebar: side, noindex: hasFilter(f), canonicalSearch: res.page > 1 && !hasFilter(f) ? qs({ page: res.page }) : '', bodyClass: 'p-list' }, 200, extra);
+  return respond(pc, 200, { title, path: `/${slug}`, body, leftSidebar: filterBar(pc, f, ch, `/${slug}`, { type: !!base.type || others, cat: !!base.cat || others }), sidebar: side, noindex: hasFilter(f), canonicalSearch: res.page > 1 && !hasFilter(f) ? qs({ page: res.page }) : '', bodyClass: 'p-list' }, 200, extra);
 }
 
 async function searchPage(request, env, url, pc) {
@@ -340,7 +340,7 @@ async function searchPage(request, env, url, pc) {
 ${listingsBlock(pc, request, url, res, f, view, tagMap, '/ara', ch, {})}
 ${posts.length ? html`<section class="home-blog"><h2 class="sec-title">${t(pc.lang, 'blog')}</h2><div class="post-grid">${posts.map((p) => postCardHtml(pc, p, cats))}</div></section>` : ''}`;
   const extra = set ? { 'set-cookie': cookie('lv', view, { maxAge: 31536000 }), 'cache-control': 'private, no-cache' } : {};
-  return respond(pc, 200, { title: t(pc.lang, 'search'), path: '/ara', body, sidebar: await buildSidebar(env, pc, 'listings'), noindex: true, bodyClass: 'p-search' }, 200, extra);
+  return respond(pc, 200, { title: t(pc.lang, 'search'), path: '/ara', body, leftSidebar: filterBar(pc, f, ch, '/ara'), sidebar: await buildSidebar(env, pc, 'listings'), noindex: true, bodyClass: 'p-search' }, 200, extra);
 }
 
 // ---------- ilan detayi

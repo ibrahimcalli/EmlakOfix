@@ -51,6 +51,41 @@ impl App {
         self.load_locations();
     }
 
+    pub fn start_copy_portfolio(&mut self, source: &Portfolio) {
+        let mut copy = source.clone();
+        let photos = std::mem::take(&mut copy.photos);
+        copy.id = 0;
+        copy.title = format!("{} (Kopya)", copy.title);
+        copy.status = "Taslak".into();
+        copy.crm_id = None;
+        copy.creator_id = 0;
+        copy.creator_name.clear();
+        copy.created_at.clear();
+        copy.updated_at.clear();
+        copy.published_at.clear();
+        copy.closed_at.clear();
+        copy.web_status.clear();
+        copy.web_at.clear();
+        self.call(move |api| {
+            let folder = std::env::temp_dir().join(format!("emlak-copy-{}", rand::random::<u64>()));
+            std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+            let mut pending = Vec::new();
+            for id in photos {
+                let bytes = api.get_bytes(&format!("/api/photos/{id}"))?;
+                let path = folder.join(format!("{id}.jpg"));
+                std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+                pending.push(path);
+            }
+            Ok((copy, pending))
+        }, |app, (copy, pending)| {
+            app.start_edit_portfolio(&copy);
+            app.form.is_new = true;
+            app.form.pending = pending;
+            app.form.cover_pending = Some(0).filter(|_| !app.form.pending.is_empty());
+            app.toast("Kopyayı düzenleyip Kaydet ile yeni portföy oluşturabilirsiniz.");
+        });
+    }
+
     fn cancel_form(&mut self) {
         let was_new = self.form.is_new;
         self.form = FormState::default();

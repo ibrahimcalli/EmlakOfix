@@ -232,3 +232,15 @@ ul.chips a[aria-current],ul.chips a.on,ul.chips a.active{background:var(--accent
 .staff-card div{padding:1rem}.staff-card h3,.staff-card p{margin:0 0 .45rem}.staff-card a{display:block;overflow-wrap:anywhere}
 .d-box .staff-card{margin-block:1rem;display:flex;align-items:center}.d-box .staff-card img{width:80px}
 @media(max-width:720px){.staff-grid{grid-template-columns:1fr}.staff-grid .staff-card{display:flex;align-items:center}.staff-grid .staff-card img{width:30%;max-width:155px}}
+
+.layout.three-column{display:grid;grid-template-columns:230px minmax(0,1fr) 250px;gap:22px;align-items:start}
+.three-column>.filter-sidebar{grid-column:1;grid-row:1;min-width:0}
+.three-column>.main{grid-column:2;grid-row:1;min-width:0}
+.three-column>.sidebar{grid-column:3;grid-row:1;min-width:0}
+.filter-sidebar .filters{display:flex;flex-direction:column;align-items:stretch;margin:0}
+.filter-sidebar .filters>*{width:100%;min-width:0}
+.filter-sidebar .filters input,.filter-sidebar .filters select{width:100%;min-width:0}
+.filter-sidebar .f-price{display:flex;gap:6px}.filter-sidebar .f-price>*{min-width:0;width:50%}
+.three-column .cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1100px){.layout.three-column{grid-template-columns:210px minmax(0,1fr)}.three-column>.sidebar{grid-column:2;grid-row:2}}
+@media(max-width:720px){.layout.three-column{display:flex;flex-direction:column}.three-column>.filter-sidebar,.three-column>.main,.three-column>.sidebar{width:100%}}

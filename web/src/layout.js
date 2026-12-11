@@ -4,7 +4,7 @@
 import { esc, html, raw, safeUrl, slugify, fmtPrice, fmtInt, parseJson, stripTags, truncate, fmtDate } from './util.js';
 import { t, LANGS, LANG_SHORT, LANG_NAMES, HTML_LANG, OG_LOCALE } from './i18n.js';
 import { themeCss, fontLinks, badgeStyle } from './theme.js';
-export const ASSET_V = '4';
+export const ASSET_V = '1.9.3';
 
 export const SOCIALS = [
   ['facebook', 'Facebook', 'FB'], ['instagram', 'Instagram', 'IG'], ['youtube', 'YouTube', 'YT'], ['linkedin', 'LinkedIn', 'IN'],
@@ -219,7 +219,7 @@ export function shell(pc, o) {
   const ga = /^(G|GT|AW|UA)-[A-Za-z0-9-]{4,30}$/.test(String(s.analytics_id || '').trim()) ? String(s.analytics_id).trim() : '';
   const analytics = ga ? raw(`<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(ga)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${esc(ga)}');</script>`) : '';
   const sideOn = o.sidebar && String(o.sidebar) !== '' && s.sidebar_position !== 'hidden';
-  const layoutCls = sideOn ? `layout side-${s.sidebar_position === 'left' ? 'left' : 'right'}` : 'layout side-none';
+  const layoutCls = o.leftSidebar ? 'layout three-column' : sideOn ? `layout side-${s.sidebar_position === 'left' ? 'left' : 'right'}` : 'layout side-none';
   const customCss = String(s.custom_css || '').replace(/<\/style/gi, '<\\/style');
   return html`<!doctype html>
 <html lang="${HTML_LANG[lang]}" data-theme="${s.theme_mode}">
@@ -245,6 +245,7 @@ ${raw(String(s.custom_head || ''))}
 ${headerHtml(pc)}
 ${o.hero || ''}
 <div class="wrap ${layoutCls}">
+  ${o.leftSidebar ? html`<aside class="filter-sidebar" aria-label="${t(lang, 'filter')}">${o.leftSidebar}</aside>` : ''}
   <main id="main" class="main" tabindex="-1">${o.body}</main>
   ${sideOn ? html`<aside class="sidebar" aria-label="${t(lang, 'w_pages')}">${o.sidebar}</aside>` : ''}
 </div>

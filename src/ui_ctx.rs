@@ -18,29 +18,29 @@ pub struct CtxMenu {
     pub pending: Option<(Id, CtxAct)>,
 }
 
+fn text_edit_at(ctx: &egui::Context, pos: Pos2) -> Option<Id> {
+    let layer = ctx.layer_id_at(pos)?;
+    // Snapshot geometry first: TextEdit::load_state locks the same context as viewport.
+    let hits: Vec<_> = ctx.viewport(|viewport| {
+        viewport.this_pass.widgets.get_layer(layer)
+            .filter(|widget| widget.rect.contains(pos))
+            .map(|widget| (widget.id, widget.rect.area()))
+            .collect()
+    });
+    hits.into_iter()
+        .filter(|(id, _)| egui::TextEdit::load_state(ctx, *id).is_some())
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(id, _)| id)
+}
+
 impl App {
     /// Her karede çağrılır: sağ tıkı yakalar, menüyü çizer.
     pub fn text_context_menu(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.pointer.secondary_clicked()) {
-            let mut found = None;
-            if let Some(pos) = ctx.input(|i| i.pointer.interact_pos()) {
-                if let Some(layer) = ctx.layer_id_at(pos) {
-                    found = ctx.viewport(|v| {
-                        v.this_pass
-                            .widgets
-                            .get_layer(layer)
-                            .filter(|w| w.rect.contains(pos) && egui::TextEdit::load_state(ctx, w.id).is_some())
-                            .min_by(|a, b| (a.rect.width() * a.rect.height()).total_cmp(&(b.rect.width() * b.rect.height())))
-                            .map(|w| w.id)
-                    });
-                    if let Some(id) = found {
-                        ctx.memory_mut(|m| m.request_focus(id));
-                        self.ctx_menu.open = Some((id, pos));
-                    }
-                }
-            }
-            if found.is_none() {
-                self.ctx_menu.open = None;
+            let pos = ctx.input(|input| input.pointer.interact_pos());
+            self.ctx_menu.open = pos.and_then(|pos| text_edit_at(ctx, pos).map(|id| (id, pos)));
+            if let Some((id, _)) = self.ctx_menu.open {
+                ctx.memory_mut(|memory| memory.request_focus(id));
             }
         }
         let Some((id, pos)) = self.ctx_menu.open else { return };
@@ -97,5 +97,32 @@ impl App {
             CtxAct::Delete => raw.events.extend(key(Key::Delete, Modifiers::NONE)),
             CtxAct::SelectAll => raw.events.extend(key(Key::A, Modifiers::COMMAND)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn right_click_target_lookup_returns_without_relocking_context() {
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let ctx = egui::Context::default();
+            let mut value = String::from("Portföy");
+            let mut result = None;
+            for _ in 0..2 {
+                let _ = ctx.run(Default::default(), |ctx| {
+                    let field = egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.text_edit_singleline(&mut value)
+                    }).inner;
+                    result = Some((field.id, text_edit_at(ctx, field.rect.center())));
+                });
+            }
+            send.send(result).ok();
+        });
+        let (expected, actual) = receive.recv_timeout(std::time::Duration::from_secs(5))
+            .expect("Right-click target lookup must return").unwrap();
+        assert_eq!(actual, Some(expected));
     }
 }

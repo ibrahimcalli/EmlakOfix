@@ -349,6 +349,9 @@ impl App {
             if can_edit && ui.button(ti("Düzenle")).clicked() {
                 self.start_edit_portfolio(p);
             }
+            if can_edit && ui.button(ti("İlanın kopyasını oluştur")).clicked() {
+                self.start_copy_portfolio(p);
+            }
             ui.horizontal(|ui| {
                 ui.label(ti("Belge dili:"));
                 egui::ComboBox::from_id_salt("doc_lang").selected_text(self.doc_lang.label()).show_ui(ui, |ui| {
