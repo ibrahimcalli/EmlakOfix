@@ -4,7 +4,7 @@
 import { esc, html, raw, safeUrl, slugify, fmtPrice, fmtInt, parseJson, stripTags, truncate, fmtDate } from './util.js';
 import { t, LANGS, LANG_SHORT, LANG_NAMES, HTML_LANG, OG_LOCALE } from './i18n.js';
 import { themeCss, fontLinks, badgeStyle } from './theme.js';
-export const ASSET_V = '1.9.3';
+export const ASSET_V = '1.9.3.2';
 
 export const SOCIALS = [
   ['facebook', 'Facebook', 'FB'], ['instagram', 'Instagram', 'IG'], ['youtube', 'YouTube', 'YT'], ['linkedin', 'LinkedIn', 'IN'],
