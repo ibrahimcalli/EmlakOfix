@@ -244,3 +244,4 @@ ul.chips a[aria-current],ul.chips a.on,ul.chips a.active{background:var(--accent
 .three-column .cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:1100px){.layout.three-column{grid-template-columns:210px minmax(0,1fr)}.three-column>.sidebar{grid-column:2;grid-row:2}}
 @media(max-width:720px){.layout.three-column{display:flex;flex-direction:column}.three-column>.filter-sidebar,.three-column>.main,.three-column>.sidebar{width:100%}}
+.filter-sidebar .f-grid{grid-template-columns:minmax(0,1fr)}.filter-sidebar .f-grid>*{grid-column:1;min-width:0}.filter-sidebar .f-grid .sr-only{position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;white-space:normal;display:block;margin-bottom:4px}
