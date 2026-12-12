@@ -1,7 +1,6 @@
 use super::media::Media;
 use eframe::egui::{self, pos2, vec2, Color32, FontId, Pos2, Rect, Stroke};
 
-pub const ORBIT_SCALE: f32 = 1.5;
 pub const PARTICLE_SCALE: f32 = 2.0;
 
 fn glow(p: &egui::Painter, center: Pos2, radius: f32, color: Color32, alpha: u8) {
@@ -87,19 +86,24 @@ pub fn solar_system(
 ) -> Result<(), String> {
     p.rect_filled(rect, 0.0, Color32::from_rgb(3, 7, 17));
     media.load_photos(p.ctx())?;
-    let center = rect.center() + vec2(0.0, 12.0);
-    let radius = rect.width().min(rect.height()) * 0.30 * ORBIT_SCALE;
-    let turn = egui::emath::Rot2::from_angle(-0.12);
+    let scale = (rect.height().min(rect.width()) / 800.0).clamp(0.35, 2.5);
+    let usable = rect.shrink2(vec2(25.0 * scale, 70.0));
+    let center = usable.center();
+    let radius_x = (usable.width() * 0.5 - 45.0 * scale).max(1.0);
+    let radius_y = (usable.height() * 0.5 - 66.0 * scale).max(1.0);
     let radii = [0.24, 0.34, 0.44, 0.54, 0.68, 0.80, 0.91, 1.0];
     let sizes = [9.0, 13.0, 15.0, 11.0, 29.0, 43.0, 22.0, 21.0];
-    let scale = (rect.height() / 800.0).clamp(0.6, 1.6);
     let mut planets = Vec::new();
     for i in 0..8 {
-        let orbit = radius * radii[i];
+        let orbit = radii[i];
         let ring: Vec<_> = (0..=150)
             .map(|n| {
                 let angle = n as f32 * std::f32::consts::TAU / 150.0;
-                center + turn * vec2(angle.cos() * orbit, angle.sin() * orbit * 0.39)
+                center
+                    + vec2(
+                        angle.cos() * orbit * radius_x,
+                        angle.sin() * orbit * radius_y,
+                    )
             })
             .collect();
         p.add(egui::Shape::line(
@@ -107,7 +111,10 @@ pub fn solar_system(
             Stroke::new(1.1_f32, Color32::from_rgba_unmultiplied(112, 143, 181, 64)),
         ));
         let angle = time * (0.09 + 0.36 / (i as f32 + 1.0)) + i as f32 * 1.19;
-        let offset = turn * vec2(angle.cos() * orbit, angle.sin() * orbit * 0.39);
+        let offset = vec2(
+            angle.cos() * orbit * radius_x,
+            angle.sin() * orbit * radius_y,
+        );
         planets.push((i, center + offset));
     }
     let draw_planet = |i: usize, position: Pos2| {
@@ -149,6 +156,5 @@ mod tests {
     #[test]
     fn requested_scaling_factors_are_preserved() {
         assert_eq!(PARTICLE_SCALE, 2.0);
-        assert_eq!(ORBIT_SCALE, 1.5);
     }
 }
