@@ -1238,6 +1238,7 @@ fn fix_ime_commit(raw: &mut egui::RawInput) {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.idle.input(raw_input);
+        self.idle.capture_events(ctx, &raw_input.events);
         self.apply_text_action(ctx, raw_input);
         fix_ime_commit(raw_input);
     }

@@ -1,5 +1,5 @@
-• Açılışta sessiz GitHub sürüm kontrolü ve onayla güncelleme.
-• Güncelleme sonrası kapanana kadar görünen başarı bildirimi.
-• Ayarlar → Görünüm altında 5 bekleme efekti; 5/10/15/30 saniye seçenekleri (varsayılan 10 saniye).
-• Konum ve mahalle sınırı birlikte kontrol edilir. Eksik veya uyumsuz koordinatta yaklaşık mahalle merkezi gösterilir.
-• Koordinat çözümlemede ondalık virgül desteği; tamamlanmamış girişler otomatik kaydedilmez.
+• Yıldız tarlası ve renkli dalgalar yerine gerçek NASA/ESA Hubble video sahneleri.
+• Işık parçacıkları ve bağlantıları %100 büyütüldü.
+• Güneş sistemi görünümü %50 büyütüldü; gerçek Güneş ve sekiz gezegen fotoğrafı kullanılıyor.
+• Aurora yerine son açık ekran üzerinde birleşen, ışığı kıran ve aşağı süzülen yağmur damlaları.
+• Videolar çevrimdışı çalışır; ekran görüntüsü yalnızca bellekte tutulur ve uyanınca silinir.

@@ -1,6 +1,6 @@
 [package]
 name = "emlak-ofis"
-version = "1.9.5"
+version = "1.9.6"
 edition = "2021"
 description = "Emlak ofisi portföy, CRM, mesai ve görev yönetimi"
 
@@ -30,6 +30,9 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 qrcode = { version = "0.14", default-features = false }
 arboard = { version = "3", default-features = false }
+
+[dev-dependencies]
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"

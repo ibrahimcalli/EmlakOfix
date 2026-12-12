@@ -1,0 +1,113 @@
+{
+  "sources": {
+    "jupiter.mp4": {
+      "url": "https://assets.science.nasa.gov/content/dam/science/missions/hubble/solar-system/jupiter/STScI-01EVSPS2BQY1XRFBWKCKSDA0JE.mp4/jcr:content/renditions/STScI-01EVSPS4F7FQZX71XQMG6A345K.mp4",
+      "bytes": 6224488,
+      "sha256": "39813972412574e818ac7c7c780b694f811eb2c04af2a65eba35c73b4866d3b4"
+    },
+    "nebula.m4v": {
+      "url": "https://cdn.esahubble.org/archives/videos/hd_and_apple/heic1608c.m4v",
+      "bytes": 44570689,
+      "sha256": "20ddbd22fe7c2fc2d5bad2641db070d3bf224f80f3ca3e4aa52d15281801ee07"
+    },
+    "sun.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2023/05/pia03149-copy.jpg",
+      "bytes": 1126488,
+      "sha256": "ea0b465771d7a67ac97c0d13860a10de35173efe822bd06ed0411ad9e54e70e5"
+    },
+    "mercury.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/pia15162-mercury-basins-messenger-16x9-1.jpg?w=1024",
+      "bytes": 29285,
+      "sha256": "f4d4ada8d03835e5e02692860f1a1270c40fe03dd790ba135bce6bff5ed4d8ed"
+    },
+    "venus.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/venus-mariner-10-pia23791-fig2-16x9-1.jpg?w=1024",
+      "bytes": 18550,
+      "sha256": "60725c50102b68b46d40f23bee51826193326663346c3e4f9e7f773cf38e944e"
+    },
+    "earth.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/blue-marble-apollo-17-16x9-1.jpg?w=1024",
+      "bytes": 50537,
+      "sha256": "3677fb35bafb3b5f9072f92a8990ee4accf0517364e32685d4a834fd0c198445"
+    },
+    "mars.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/mars-full-globe-16x9-1.jpg?w=1024",
+      "bytes": 27766,
+      "sha256": "704fc5b9bb4ba7d46abba02dcb0e898f6b7295e4325250dedb70d9e7dd9d2969"
+    },
+    "saturn.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2023/05/saturn-farewell-pia21345-sse-banner-1920x640-1.jpg?w=1024",
+      "bytes": 17310,
+      "sha256": "7b08ed33eee66ff1e166e8ab296d6e381dfaa3a54e6a27643dec8683e3c86d5c"
+    },
+    "uranus.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/uranus-pia18182-16x9-1.jpg?w=1024",
+      "bytes": 15890,
+      "sha256": "91d3cfaec4e81829c680c18770d29d7796f75aafd27bb37b71029b45138660bf"
+    },
+    "neptune.jpg": {
+      "url": "https://science.nasa.gov/wp-content/uploads/2024/03/pia01492-neptune-full-disk-16x9-1.jpg?w=1024",
+      "bytes": 19063,
+      "sha256": "052a4326b006a9b31e1f4dc616ffb218257db92f81b5431082d80ff46c14008c"
+    }
+  },
+  "embedded": {
+    "mars.jpg": {
+      "bytes": 27766,
+      "sha256": "704fc5b9bb4ba7d46abba02dcb0e898f6b7295e4325250dedb70d9e7dd9d2969"
+    },
+    "jupiter.jpg": {
+      "bytes": 33653,
+      "sha256": "dcd5e58835ced955e9c3af661f911898cbafcfd9e188dbc357ae580269d21fb4"
+    },
+    "earth.jpg": {
+      "bytes": 50537,
+      "sha256": "3677fb35bafb3b5f9072f92a8990ee4accf0517364e32685d4a834fd0c198445"
+    },
+    "sun.jpg": {
+      "bytes": 1126488,
+      "sha256": "ea0b465771d7a67ac97c0d13860a10de35173efe822bd06ed0411ad9e54e70e5"
+    },
+    "venus.jpg": {
+      "bytes": 18550,
+      "sha256": "60725c50102b68b46d40f23bee51826193326663346c3e4f9e7f773cf38e944e"
+    },
+    "mercury.jpg": {
+      "bytes": 29285,
+      "sha256": "f4d4ada8d03835e5e02692860f1a1270c40fe03dd790ba135bce6bff5ed4d8ed"
+    },
+    "saturn.jpg": {
+      "bytes": 17310,
+      "sha256": "7b08ed33eee66ff1e166e8ab296d6e381dfaa3a54e6a27643dec8683e3c86d5c"
+    },
+    "neptune.jpg": {
+      "bytes": 19063,
+      "sha256": "052a4326b006a9b31e1f4dc616ffb218257db92f81b5431082d80ff46c14008c"
+    },
+    "jupiter.ofv": {
+      "bytes": 10267691,
+      "sha256": "f4f0951d8ba13cbc096050ad2f97718c413f9c96fd63c37c342e9d88ee5f4559"
+    },
+    "nebula.ofv": {
+      "bytes": 10506817,
+      "sha256": "4559bef5b1e18859e1d5bf398dcca7f1848eb4127cdc8347c62e6a4b4ce83935"
+    },
+    "uranus.jpg": {
+      "bytes": 15890,
+      "sha256": "91d3cfaec4e81829c680c18770d29d7796f75aafd27bb37b71029b45138660bf"
+    }
+  },
+  "video_format": {
+    "magic": "OFIXVID1",
+    "width": 1280,
+    "height": 720,
+    "fps": 20,
+    "encoding": "sequential JPEG frames",
+    "jupiter_duration_seconds": 24,
+    "nebula_excerpt_seconds": [
+      10,
+      26
+    ],
+    "audio": false
+  }
+}

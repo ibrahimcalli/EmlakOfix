@@ -3,6 +3,15 @@
 Rust (egui + SQLite + tiny_http) ile yazılmış, Windows ve Linux'ta çalışan emlak ofisi masaüstü programı.
 Yalnızca ofis içi kullanım içindir; tek bir ana bilgisayar sunucu olur, diğer bilgisayarlar ağdan bağlanır.
 
+## Sürüm 1.9.6
+
+- Yıldız tarlası ve renkli dalgalar yerine çevrimdışı, gömülü Hubble Jüpiter ve Baloncuk Bulutsusu video sahneleri.
+- Işık parçacıkları ve bağlantıları iki kat, yörünge görünümü 1,5 kat büyütüldü.
+- Güneş sistemi gerçek Güneş ve sekiz gezegen fotoğrafını kullanır. Boyutlar ve hareketler temsilidir.
+- Aurora yerine son açık ekran üzerinde birleşen, mercek etkisi yapan ve aşağı süzülen yağmur damlaları. Ekran görüntüsü yalnızca bellekte tutulur, uyanınca bırakılır.
+- Eski efekt seçim numaraları ve 5/10/15/30 saniye ayarları korunur. Varsayılan bekleme 10 saniyedir.
+- [Görüntü kaynakları, krediler ve kullanım notları](assets/idle/SOURCES.md).
+
 ## Sürüm 1.9.5
 
 - Güncelleme başarı bildirimi açılıştan sonra görünür; kullanıcı kapatana kadar saklanır.
