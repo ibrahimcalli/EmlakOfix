@@ -1,0 +1,5 @@
+• Açılışta sessiz GitHub sürüm kontrolü ve onayla güncelleme.
+• Güncelleme sonrası kapanana kadar görünen başarı bildirimi.
+• Ayarlar → Görünüm altında 5 bekleme efekti; 5/10/15/30 saniye seçenekleri (varsayılan 10 saniye).
+• Konum ve mahalle sınırı birlikte kontrol edilir. Eksik veya uyumsuz koordinatta yaklaşık mahalle merkezi gösterilir.
+• Koordinat çözümlemede ondalık virgül desteği; tamamlanmamış girişler otomatik kaydedilmez.

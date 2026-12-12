@@ -91,7 +91,23 @@ fn short_label(p: &Value) -> String {
     if !pr.is_empty() {
         parts.push(pr);
     }
+    match js(p, "location_kind").as_str() {
+        "neighborhood" => parts.push(ti("Yaklaşık konum").into()),
+        "unverified" => parts.push(ti("Doğrulanmamış konum").into()),
+        _ => {}
+    }
     parts.join(" · ")
+}
+
+fn marker_groups(points: &[Value]) -> Vec<Vec<&Value>> {
+    let mut groups: Vec<Vec<&Value>> = Vec::new();
+    let mut positions = std::collections::HashMap::new();
+    for point in points {
+        let key = ((jf(point,"lat")*1e7).round() as i64, (jf(point,"lon")*1e7).round() as i64);
+        let index = *positions.entry(key).or_insert_with(|| { groups.push(Vec::new()); groups.len()-1 });
+        groups[index].push(point);
+    }
+    groups
 }
 
 impl App {
@@ -162,13 +178,14 @@ impl App {
             .ext
             .map_pts
             .iter()
+            .filter(|p| p["lat"].as_f64().is_some() && p["lon"].as_f64().is_some())
             .filter(|p| m0.all || ji(p, "creator_id") == my_id)
             .filter(|p| [m0.show_sale, m0.show_rent, m0.show_land][kind_of(p)])
             .cloned()
             .collect();
         if pts.is_empty() {
             ui.label(RichText::new(if self.ext.map_pts.is_empty() {
-                "Konumu girilmiş portföy yok. Portföy formunda enlem/boylam ekleyin."
+                "Konumu belirlenebilen portföy yok. Portföy formunda ilçe ve mahalle seçin veya koordinat ekleyin."
             } else if !self.ext.map.all {
                 "Konumu girilmiş kendi portföyünüz yok. \"Hepsi\" seçeneğini deneyin veya portföy formunda enlem/boylam ekleyin."
             } else {
@@ -194,6 +211,13 @@ impl App {
             m.init = true;
         }
         ui.label(RichText::new(ti("Sürükleyerek kaydırın, fare tekerleğiyle yakınlaştırın. Noktaya tıklayın. Harita karoları internetten indirilir ve bilgisayarda saklanır (çevrimdışıyken daha önce görülen alanlar açılır).")).small().color(muted()));
+        let approximate = pts.iter().filter(|p| js(p,"location_kind")=="neighborhood").count();
+        if approximate > 0 {
+            ui.colored_label(egui::Color32::from_rgb(215,160,45), format!("≈ {approximate} portföy yaklaşık mahalle merkezinde gösteriliyor; mülkün kesin yeri değildir."));
+        }
+        let unavailable = self.ext.map_pts.iter().filter(|p| p["lat"].as_f64().is_none() || p["lon"].as_f64().is_none()).count();
+        if unavailable > 0 { ui.label(format!("{unavailable} portföy için mahalle merkezi veya koordinat bulunamadı.")); }
+        ui.hyperlink_to(ti("Mahalle merkezleri ve sınırları © OpenStreetMap katkıcıları — kadastro sınırı değildir."), "https://www.openstreetmap.org/copyright");
         ui.horizontal_top(|ui| {
             let w = (ui.available_width() - if self.cfg.map_side_hidden { 0.0 } else { 300.0 }).max(300.0);
             let (rect, resp) = ui.allocate_exact_size(vec2(w, ui.available_height() - 6.0), Sense::click_and_drag());
@@ -286,7 +310,8 @@ impl App {
             let mut hit: Option<i64> = None;
             let mut used: Vec<egui::Rect> = Vec::new();
             let mut sel_pt: Option<(egui::Pos2, String)> = None;
-            for pt in &pts {
+            for group in marker_groups(&pts) {
+                let pt = group.iter().copied().find(|pt| ji(pt,"id")==m.sel).unwrap_or(group[0]);
                 let pos = to_screen(jf(pt, "lon"), jf(pt, "lat"), m);
                 if !rect.contains(pos) {
                     continue;
@@ -296,6 +321,14 @@ impl App {
                 let r = if sel { 9.5 } else { 6.5 };
                 p.circle_filled(pos, r, col);
                 p.circle_stroke(pos, r, Stroke::new(if sel { 2.5_f32 } else { 1.5_f32 }, egui::Color32::WHITE));
+                if js(pt,"location_kind")=="neighborhood" {
+                    p.circle_stroke(pos,r+4.0,Stroke::new(1.0_f32,egui::Color32::from_white_alpha(150)));
+                }
+                if group.len()>1 {
+                    let badge=pos+vec2(-10.0,-12.0);
+                    p.circle_filled(badge,8.0,card());
+                    p.text(badge,egui::Align2::CENTER_CENTER,group.len().to_string(),FontId::proportional(10.0),t_strong());
+                }
                 if sel {
                     sel_pt = Some((pos, js(pt, "title")));
                 } else if m.labels {
@@ -310,7 +343,8 @@ impl App {
                 if resp.clicked() {
                     if let Some(c) = resp.interact_pointer_pos() {
                         if c.distance(pos) < 12.0 {
-                            hit = Some(ji(pt, "id"));
+                            let index=group.iter().position(|p|ji(p,"id")==m.sel).map(|i|(i+1)%group.len()).unwrap_or(0);
+                            hit = Some(ji(group[index], "id"));
                         }
                     }
                 }
@@ -347,6 +381,11 @@ impl App {
                         ui.label(RichText::new(js(s, "title")).strong().size(15.0));
                         ui.label(format!("{} {} • {} / {}", js(s, "listing_type"), js(s, "category"), js(s, "district"), js(s, "neighborhood")));
                         ui.label(crate::common::fmt_price(jf(s, "price"), &js(s, "currency")));
+                        if js(s,"location_kind")!="coordinate" {
+                            ui.colored_label(egui::Color32::from_rgb(215,160,45),crate::neighborhood::reason_text(&js(s,"location_reason")));
+                        }
+                        let at_same_point=pts.iter().filter(|p| (jf(p,"lat")-jf(s,"lat")).abs()<1e-7 && (jf(p,"lon")-jf(s,"lon")).abs()<1e-7).count();
+                        if at_same_point>1 { ui.label(format!("Bu noktada {at_same_point} portföy var. İşarete tekrar tıklayarak diğerini seçin.")); }
                         ui.horizontal(|ui| {
                             if ui.button(ti("Portföyü aç")).clicked() {
                                 let id = ji(s, "id");
@@ -362,5 +401,18 @@ impl App {
                 ui.label(RichText::new(format!("{} portföy gösteriliyor", pts.len())).small().color(muted()));
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod grouping_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn portfolios_at_one_neighborhood_center_remain_selectable_as_a_group() {
+        let points=vec![json!({"id":1,"lat":36.6,"lon":29.1}),json!({"id":2,"lat":36.6,"lon":29.1}),json!({"id":3,"lat":36.5,"lon":29.4})];
+        let groups=marker_groups(&points);
+        assert_eq!(groups.len(),2); assert_eq!(groups[0].len(),2);
+        assert_eq!(ji(groups[0][0],"id"),1); assert_eq!(ji(groups[0][1],"id"),2);
     }
 }

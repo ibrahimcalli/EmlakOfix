@@ -404,10 +404,10 @@ fn inner(st: &State, db: &Db, me: &UserInfo, method: &str, segs: &[&str], q: &Ha
             crate::web::push_bg(db, pid);
             ok()
         }
-        ("GET", ["api", "map"]) => out(Value::Array(db.rows(
-            "SELECT id,title,listing_type,category,district,neighborhood,price,currency,status,lat,lon,creator_id FROM portfolios WHERE lat IS NOT NULL AND lon IS NOT NULL AND status IN ('Yayında','Taslak') ORDER BY id DESC LIMIT 2000",
+        ("GET", ["api", "map"]) => out(Value::Array(crate::neighborhood::decorate_rows(db.rows(
+            "SELECT id,title,listing_type,category,district,neighborhood,price,currency,status,lat,lon,creator_id FROM portfolios WHERE status IN ('Yayında','Taslak') ORDER BY id DESC LIMIT 2000",
             P![],
-        )?)),
+        )?))),
 
         // ================================================= DUYURULAR
         ("GET", ["api", "announcements"]) => {

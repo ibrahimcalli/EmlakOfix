@@ -36,6 +36,10 @@ mod restore;
 #[cfg(test)]
 mod tests_api;
 mod updater;
+mod github_update;
+mod ui_github_update;
+mod idle;
+mod neighborhood;
 mod ui_settings;
 mod ui_admin;
 mod ui_auth;

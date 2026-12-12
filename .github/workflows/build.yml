@@ -1,8 +1,10 @@
 name: Derle (Windows + Linux)
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
+permissions:
+  contents: write
 jobs:
   build:
     strategy:
@@ -11,10 +13,14 @@ jobs:
           - os: ubuntu-22.04      # eski glibc: Linux Mint 21+ üzerinde çalışır
             artifact: EmlakOfis-Linux
             bin: emlak-ofis
+            target: x86_64-unknown-linux-gnu
           - os: windows-latest
             artifact: EmlakOfis-Windows
             bin: emlak-ofis.exe
+            target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
     steps:
       - uses: actions/checkout@v4
       - name: Linux bağımlılıkları
@@ -22,12 +28,25 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --release
-      - run: cargo build --release
+      - run: cargo test --locked --release --target ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: target/release/${{ matrix.bin }}
+          path: target/${{ matrix.target }}/release/${{ matrix.bin }}
+      - name: Linux güncelleme paketini yayımla
+        if: runner.os == 'Linux' && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          test "$RELEASE_TAG" = "v$SURUM"
+          mkdir -p cikti
+          python3 arac/paketle_guncelleme.py --surum "$SURUM" --linux target/${{ matrix.target }}/release/emlak-ofis --cikti "cikti/EmlakOfis-Guncelleme-$SURUM-linux-x86_64.zip"
+          cd cikti
+          sha256sum "EmlakOfis-Guncelleme-$SURUM-linux-x86_64.zip" > SHA256SUMS-linux-x86_64.txt
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "EmlakOfis-Guncelleme-$SURUM-linux-x86_64.zip" SHA256SUMS-linux-x86_64.txt --clobber
   paket:
     # Linux + Windows dosyalarından tek güncelleme paketi (.zip) üretir
     needs: build
@@ -50,3 +69,13 @@ jobs:
         with:
           name: EmlakOfis-Guncelleme
           path: EmlakOfis-Guncelleme-*.zip
+
+      - name: Ortak güncelleme paketini yayımlanan sürüme ekle
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          SURUM=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          test "$RELEASE_TAG" = "v$SURUM"
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "EmlakOfis-Guncelleme-$SURUM.zip" --clobber

@@ -1,0 +1,57 @@
+name: Linux güncelleme paketini yayımla
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Mevcut GitHub sürümünün etiketi (ör. v1.9.4)'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: linux-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Sürümü doğrula
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "$RELEASE_TAG" != "v$VERSION" ]; then
+            echo 'Sürüm etiketi Cargo.toml ile uyuşmuyor.' >&2
+            exit 1
+          fi
+          echo "EMLAK_BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Linux bağımlılıkları
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - name: Linux paketini hazırla
+        shell: bash
+        run: |
+          mkdir -p cikti
+          python3 arac/paketle_guncelleme.py --surum "$EMLAK_BUILD_VERSION" --linux target/release/emlak-ofis --notlar 'Bu sürümün değişiklikleri GitHub sürüm sayfasındadır.' --cikti "cikti/EmlakOfis-Guncelleme-$EMLAK_BUILD_VERSION-linux-x86_64.zip"
+          cd cikti
+          sha256sum "EmlakOfis-Guncelleme-$EMLAK_BUILD_VERSION-linux-x86_64.zip" > SHA256SUMS-linux-x86_64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmlakOfis-Linux-Guncelleme
+          path: cikti/*
+          if-no-files-found: error
+      - name: Paketi mevcut sürüme ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "cikti/EmlakOfis-Guncelleme-$EMLAK_BUILD_VERSION-linux-x86_64.zip" cikti/SHA256SUMS-linux-x86_64.txt --clobber

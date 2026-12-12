@@ -14,7 +14,7 @@ fn num_opt(s: &str, what: &str) -> Result<Option<f64>, String> {
     if t.is_empty() {
         return Ok(None);
     }
-    t.parse::<f64>().map(Some).map_err(|_| format!("{what} sayı olmalı (örn: 36.624512)."))
+    t.parse::<f64>().ok().filter(|v| v.is_finite()).map(Some).ok_or_else(|| format!("{what} sayı olmalı (örn: 36.624512)."))
 }
 
 impl App {
@@ -451,10 +451,7 @@ impl App {
                     ui.label(ti("Harita bağlantısı"));
                     ui.horizontal(|ui| {
                         let r = ui.add(egui::TextEdit::singleline(&mut self.form.link_s).hint_text(ti("Google Haritalar bağlantısını veya \"36.62, 29.11\" yazın")).desired_width(380.0));
-                        let mut go = ui.button(ti("Koordinatı çöz")).clicked();
-                        if r.changed() && self.form.link_s.contains(|c: char| c == '@' || c == ',' || c == '=') {
-                            go = true;
-                        }
+                        let go = ui.button(ti("Koordinatı çöz")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
                         if go && !self.form.link_s.trim().is_empty() {
                             match parse_coords(&self.form.link_s) {
                                 Some((la, lo)) => {
@@ -478,9 +475,10 @@ impl App {
                             (Some(a), Some(b)) => Some((a, b)),
                             _ => None,
                         };
-                        if ui.add_enabled(coords.is_some(), egui::Button::new("Haritada göster")).clicked() {
-                            if let Some((a, b)) = coords {
-                                self.open_url(&map_url(a, b));
+                        let location=crate::neighborhood::resolve(&self.form.p.district,&self.form.p.neighborhood,coords.map(|p|p.0),coords.map(|p|p.1));
+                        if ui.add_enabled(location.is_some(), egui::Button::new("Haritada göster")).clicked() {
+                            if let Some(location) = location {
+                                self.open_url(&map_url(location.lat, location.lon));
                             }
                         }
                         if ui.button(ti("Haritada yer ara")).clicked() {
@@ -488,6 +486,14 @@ impl App {
                             self.open_url(&format!("https://www.google.com/maps/search/?api=1&query={}", url_encode(q.trim())));
                         }
                     });
+                    ui.end_row();
+                    ui.label(ti("Konum kontrolü"));
+                    let a=num_opt(&self.form.lat_s, "").ok().flatten();
+                    let b=num_opt(&self.form.lon_s, "").ok().flatten();
+                    if let Some(location)=crate::neighborhood::resolve(&self.form.p.district,&self.form.p.neighborhood,a,b) {
+                        let color=if location.kind=="coordinate" { Color32::from_rgb(40,150,80) } else { Color32::from_rgb(210,145,35) };
+                        ui.colored_label(color,crate::neighborhood::reason_text(location.reason));
+                    } else { ui.label(crate::neighborhood::reason_text("unknown_neighborhood")); }
                     ui.end_row();
                 });
                 ui.label(RichText::new(ti("İpucu: \"Haritada yer ara\" ile yeri bulun, işaretçiye sağ tıklayıp koordinatı kopyalayın ve yukarıdaki kutuya yapıştırın.")).small().color(muted()));

@@ -447,53 +447,79 @@ pub fn now_str() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
-/// Google Maps vb. bağlantıdan veya "lat, lon" metninden koordinat ayıklar.
+/// Google Maps bağlantısı veya tamamlanmış bir koordinat çiftini çözer.
+/// Ondalık virgül kullanılıyorsa iki değer boşluk ya da noktalı virgülle ayrılır.
 pub fn parse_coords(text: &str) -> Option<(f64, f64)> {
-    let t = text.trim();
-    // !3d36.62!4d29.11
+    fn valid(a: &str, b: &str) -> Option<(f64, f64)> {
+        let a = a.trim().replace(',', ".").parse::<f64>().ok()?;
+        let b = b.trim().replace(',', ".").parse::<f64>().ok()?;
+        (a.is_finite() && b.is_finite() && a.abs() <= 90.0 && b.abs() <= 180.0).then_some((a, b))
+    }
+    fn pair(value: &str) -> Option<(f64, f64)> {
+        let value = value.trim().trim_matches(|c| c == '(' || c == ')');
+        if let Some((a, b)) = value.split_once(';') { return valid(a, b); }
+        let words: Vec<_> = value.split_whitespace().collect();
+        if words.len() == 2 {
+            if let Some(p) = valid(words[0], words[1]) { return Some(p); }
+        }
+        let (a, b) = value.split_once(',')?;
+        if b.contains(',') { return None; }
+        valid(a, b)
+    }
+    let mut decoded = Vec::new();
+    let bytes = text.trim().as_bytes(); let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(byte) = u8::from_str_radix(hex, 16) { decoded.push(byte); i += 3; continue; }
+            }
+        }
+        decoded.push(bytes[i]); i += 1;
+    }
+    let t = String::from_utf8(decoded).ok()?.replace('−', "-");
     if let (Some(a), Some(b)) = (t.rfind("!3d"), t.rfind("!4d")) {
-        let lat: String = t[a + 3..].chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-').collect();
-        let lon: String = t[b + 3..].chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-').collect();
-        if let (Ok(la), Ok(lo)) = (lat.parse::<f64>(), lon.parse::<f64>()) {
-            return Some((la, lo));
-        }
+        let number = |start: usize| t[start..].chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-' || *c == '+').collect::<String>();
+        return valid(&number(a + 3), &number(b + 3));
     }
-    // @36.62,29.11 veya q=36.62,29.11 veya düz "36.62, 29.11"
-    let cleaned = if let Some(i) = t.find('@') {
-        t[i + 1..].to_string()
-    } else if let Some(i) = t.find("q=") {
-        t[i + 2..].to_string()
-    } else if let Some(i) = t.find("ll=") {
-        t[i + 3..].to_string()
-    } else {
-        t.to_string()
-    };
-    let cleaned = cleaned.replace("%2C", ",").replace("%2c", ",");
-    let mut nums = Vec::new();
-    let mut cur = String::new();
-    for c in cleaned.chars() {
-        if c.is_ascii_digit() || c == '.' || c == '-' {
-            cur.push(c);
-        } else {
-            if !cur.is_empty() {
-                nums.push(std::mem::take(&mut cur));
-            }
-            if nums.len() >= 2 {
-                break;
+    if t.contains("://") {
+        if let Some((_, query)) = t.split_once('?') {
+            let values: std::collections::HashMap<_, _> = query.split('#').next()?.split('&').filter_map(|s| s.split_once('=')).collect();
+            if let (Some(a), Some(b)) = (values.get("mlat"), values.get("mlon")) { return valid(a, b); }
+            for key in ["q", "query", "ll", "center"] {
+                if let Some(value) = values.get(key) {
+                    if let Some(result) = pair(&value.replace('+', " ")) { return Some(result); }
+                }
             }
         }
+        if let Some((_, at)) = t.split_once('@') {
+            let mut values = at.split(',');
+            return valid(values.next()?, values.next()?);
+        }
+        return None;
     }
-    if !cur.is_empty() {
-        nums.push(cur);
+    pair(&t)
+}
+
+#[cfg(test)]
+mod coordinate_tests {
+    use super::parse_coords;
+
+    #[test]
+    fn preserves_decimal_precision_and_supports_turkish_numbers() {
+        for value in ["36.624512,29.144587", "36.624512, 29.144587", "36,624512 29,144587", "36,624512; 29,144587"] {
+            assert_eq!(parse_coords(value), Some((36.624512,29.144587)), "{value}");
+        }
+        assert_eq!(parse_coords("https://maps.google.com/@40.1,30.2,8z/data=!3d36.624512!4d29.144587"),Some((36.624512,29.144587)));
+        assert_eq!(parse_coords("https://www.google.com/maps?q=36.624512%2C29.144587"),Some((36.624512,29.144587)));
+        assert_eq!(parse_coords("https://www.openstreetmap.org/?mlat=36.624512&mlon=29.144587"),Some((36.624512,29.144587)));
     }
-    if nums.len() >= 2 {
-        if let (Ok(la), Ok(lo)) = (nums[0].parse::<f64>(), nums[1].parse::<f64>()) {
-            if la.abs() <= 90.0 && lo.abs() <= 180.0 {
-                return Some((la, lo));
-            }
+
+    #[test]
+    fn rejects_partial_ambiguous_and_non_coordinate_links() {
+        for value in ["36.62,", "36,62,29,14", "https://maps.app.goo.gl/123456", "https://example.com/36/29", "91,29", "36,181", "NaN,29", "36,inf", "https://maps.google.com/data=!3d91!4d29"] {
+            assert!(parse_coords(value).is_none(), "{value}");
         }
     }
-    None
 }
 
 /// Varsayılan hatırlatma metni. {ad}, {baslik}, {saat}, {ofis} yer tutucuları.

@@ -15,7 +15,39 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const VERIFY_AFTER: Duration = Duration::from_secs(10);
+pub const RELEASE_NOTES: &str = include_str!("../release-notes.txt");
+
+fn success_notice_path() -> Option<PathBuf> {
+    directories::ProjectDirs::from("tr", "Ofis", "EmlakOfis").map(|d| d.data_dir().join("guncelleme-basarili.txt"))
+}
+
+pub fn pending_success_notice() -> Option<String> {
+    let version = std::fs::read_to_string(success_notice_path()?).ok()?;
+    parse_ver(version.trim())?;
+    Some(version.trim().to_string())
+}
+
+pub fn record_success_notice(version: &str) {
+    if let Some(path) = success_notice_path() {
+        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+        let _ = std::fs::write(path, version);
+    }
+}
+
+pub fn dismiss_success_notice() {
+    if let Some(path) = success_notice_path() { let _ = std::fs::remove_file(path); }
+}
 const WATCH_TIMEOUT: Duration = Duration::from_secs(90);
+const MAX_BINARY: u64 = 128 * 1024 * 1024;
+
+fn read_entry(zip: &mut zip::ZipArchive<std::fs::File>, name: &str, limit: u64) -> Result<Vec<u8>, String> {
+    let file = zip.by_name(name).map_err(|_| format!("Pakette {name} dosyası yok."))?;
+    if file.size() > limit { return Err(format!("{name} dosyası izin verilen boyuttan büyük.")); }
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > limit { return Err(format!("{name} dosyası izin verilen boyuttan büyük.")); }
+    Ok(bytes)
+}
 
 pub fn platform() -> &'static str {
     if cfg!(windows) {
@@ -99,12 +131,8 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
 pub fn read_package_with(path: &Path, trusted: &str) -> Result<Package, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("Dosya açılamadı: {e}"))?;
     let mut zip = zip::ZipArchive::new(f).map_err(|_| "Bu bir güncelleme paketi (.zip) değil.".to_string())?;
-    let mut mtxt = String::new();
-    zip.by_name("surum.json")
-        .map_err(|_| "Pakette surum.json yok. Bu, kaynak kod zip'i olabilir; güncelleme paketi seçin (EmlakOfis-Guncelleme-….zip).".to_string())?
-        .read_to_string(&mut mtxt)
-        .map_err(|e| e.to_string())?;
-    let m: Manifest = serde_json::from_str(&mtxt).map_err(|e| format!("surum.json okunamadı: {e}"))?;
+    let manifest = read_entry(&mut zip, "surum.json", 64 * 1024)?;
+    let m: Manifest = serde_json::from_slice(&manifest).map_err(|e| format!("surum.json okunamadı: {e}"))?;
     if parse_ver(&m.surum).is_none() {
         return Err(format!("Geçersiz sürüm numarası: {}", m.surum));
     }
@@ -114,11 +142,7 @@ pub fn read_package_with(path: &Path, trusted: &str) -> Result<Package, String> 
         if plat != "linux" && plat != "windows" {
             continue;
         }
-        let mut buf = Vec::new();
-        zip.by_name(&e.dosya)
-            .map_err(|_| format!("Pakette {} dosyası yok.", e.dosya))?
-            .read_to_end(&mut buf)
-            .map_err(|e| e.to_string())?;
+        let buf = read_entry(&mut zip, &e.dosya, MAX_BINARY)?;
         let h = format!("{:x}", Sha256::digest(&buf));
         if !h.eq_ignore_ascii_case(e.sha256.trim()) {
             return Err(format!("{} dosyası bozuk (özet uyuşmuyor). Paketi yeniden indirin.", e.dosya));

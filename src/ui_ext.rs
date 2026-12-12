@@ -245,6 +245,11 @@ pub struct ExtState {
     pub lic_days: u32,
     pub upd_banner_hidden: bool,
     pub upd_pkg: Option<crate::updater::Package>,
+    pub github_release: Option<crate::github_update::Release>,
+    pub github_busy: bool,
+    pub github_message: String,
+    pub github_error: bool,
+    pub github_prompt: bool,
 }
 
 impl ExtState {
@@ -303,6 +308,11 @@ impl ExtState {
             lic_days: 365,
             upd_banner_hidden: false,
             upd_pkg: None,
+            github_release: None,
+            github_busy: false,
+            github_message: String::new(),
+            github_error: false,
+            github_prompt: false,
         }
     }
 }

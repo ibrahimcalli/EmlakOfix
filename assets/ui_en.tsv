@@ -713,3 +713,36 @@ Portföy sahibi	Portfolio owner
 Kaydı oluşturan kişi	Record creator
 
 İlanın kopyasını oluştur	Create a copy of the listing
+GitHub’dan güncelleme	Update from GitHub
+Yeni sürümler açılışta sessizce kontrol edilir. İndirme ve kurulum için onayınız gerekir.	New versions are checked silently at startup. Download and installation require your approval.
+Açılışta güncellemeleri sessizce kontrol et	Silently check for updates at startup
+Güncellemeleri kontrol et	Check for updates
+GitHub kontrol ediliyor…	Checking GitHub…
+Programınız güncel.	Your application is up to date.
+Güncellemeyi incele ve onayla	Review and approve update
+Bu bilgisayara uygun güncelleme paketi henüz yayımlanmamış.	An update package for this computer has not been published yet.
+Güncelleme indiriliyor ve doğrulanıyor…	Downloading and verifying the update…
+Kuruluyor… Program yeniden açılacak.	Installing… The application will restart.
+Yeni sürüm hazır	A new version is available
+Onaylarsanız güncelleme GitHub’dan indirilir, doğrulanır ve program yeniden başlatılır. Kaydetmediğiniz çalışmalarınızı önce kaydedin.	If you approve, the update will be downloaded from GitHub, verified, and the application will restart. Save your work first.
+Güncellemeden önce bekleyen kayıtların sunucuya gönderilmesini bekleyin.	Wait for pending records to be sent to the server before updating.
+Şimdi güncelle	Update now
+Program açılışta GitHub’daki kararlı sürümü sessizce kontrol eder. Yeni sürüm varsa girişten sonra onayınızı ister; yalnızca Şimdi güncelle dediğinizde indirir ve kurar.	The application silently checks GitHub for stable releases at startup. After login, a new version asks for approval; it is downloaded and installed only when you choose Update now.
+Bekleme efektleri	Idle effects
+İşlem yapılmadığında görsel efekt gösterilir. Fare veya klavye hareketiyle hemen kapanır.	Display a visual effect while idle. Move the mouse or press a key to return.
+Bekleme efektlerini etkinleştir	Enable idle effects
+Bekleme süresi:	Idle timeout:
+Efekt:	Effect:
+Yıldız tarlası	Star field
+Renkli dalgalar	Color waves
+Işık parçacıkları	Light particles
+Yörüngeler	Orbits
+Aurora	Aurora
+Efekti şimdi dene	Preview effect
+Devam etmek için fareyi hareket ettirin veya bir tuşa basın.	Move the mouse or press a key to continue.
+Yaklaşık konum	Approximate location
+Doğrulanmamış konum	Unverified location
+Konum kontrolü	Location check
+Mahalle merkezleri ve sınırları © OpenStreetMap katkıcıları — kadastro sınırı değildir.	Neighborhood centers and boundaries © OpenStreetMap contributors — not cadastral boundaries.
+Güncelleme tamamlandı	Update completed
+Yeni sürüm başarıyla açıldı. Verileriniz korunmuştur.	The new version started successfully. Your data has been preserved.

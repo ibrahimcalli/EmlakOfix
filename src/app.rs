@@ -23,10 +23,13 @@ pub struct Config {
     pub last_user: String,
     pub data_dir: String,
     pub look: theme::Look,
+    pub idle: crate::idle::Preferences,
     /// Ana bilgisayar kipinde şifreli (HTTPS) bağlantı
     pub https: bool,
     /// Güvenilir yayıncı (ed25519 açık anahtarı, base64); doluysa yalnızca imzalı güncelleme kurulur
     pub trusted_key: String,
+    /// Varsayılan olarak açılışta sessizce GitHub kontrolü yapılır.
+    pub github_auto_check_disabled: bool,
     /// Bilinen sunucu sertifika parmak izleri ("adres:port" -> sha256)
     pub pins: std::collections::BTreeMap<String, String>,
     /// Harita sağ bilgi paneli gizli mi (son durum hatırlanır)
@@ -221,6 +224,8 @@ pub struct App {
     pub tx: Sender<Cb>,
     pub rx: Receiver<Cb>,
     pub toasts: Vec<Toast>,
+    pub idle: crate::idle::State,
+    pub update_notice: Option<String>,
     pub busy: usize,
     pub offline: bool,
 
@@ -397,6 +402,8 @@ impl App {
             tx,
             rx,
             toasts: vec![],
+            idle: Default::default(),
+            update_notice: crate::updater::pending_success_notice(),
             busy: 0,
             offline: false,
             w_code: String::new(),
@@ -528,6 +535,9 @@ impl App {
         if !app.cfg.mode.is_empty() {
             app.connect();
         }
+        if !app.cfg.github_auto_check_disabled {
+            app.check_github_update(true);
+        }
         app
     }
 
@@ -555,9 +565,11 @@ impl App {
     }
 
     pub fn toast(&mut self, t: impl Into<String>) {
+        self.idle.wake(Instant::now());
         self.toasts.push(Toast { text: t.into(), at: Instant::now(), error: false });
     }
     pub fn err(&mut self, t: impl Into<String>) {
+        self.idle.wake(Instant::now());
         let t: String = t.into();
         if t.contains("Oturum süresi doldu") && self.stage == Stage::Main {
             self.logout(false);
@@ -1225,6 +1237,7 @@ fn fix_ime_commit(raw: &mut egui::RawInput) {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.idle.input(raw_input);
         self.apply_text_action(ctx, raw_input);
         fix_ime_commit(raw_input);
     }
@@ -1245,6 +1258,8 @@ impl eframe::App for App {
                 if self.ext.born.elapsed() > crate::updater::VERIFY_AFTER {
                     let _ = std::fs::write(m, crate::updater::current_version());
                     self.ext.verify_pending = false;
+                    crate::updater::record_success_notice(crate::updater::current_version());
+                    self.update_notice = Some(crate::updater::current_version().to_string());
                     self.toast(format!("Güncelleme tamamlandı: v{}", crate::updater::current_version()));
                 }
             } else {
@@ -1271,15 +1286,17 @@ impl eframe::App for App {
                 return;
             }
         }
+        self.update_idle(ctx);
         match self.stage {
             Stage::Welcome => self.ui_welcome(ctx),
             Stage::Login => self.ui_login(ctx),
             Stage::Main => {
                 self.poll();
-                self.ui_main(ctx);
+                if self.idle.active { self.paint_idle(ctx); } else { self.ui_main(ctx); }
             }
         }
         self.text_context_menu(ctx);
+        if !self.show_update_success(ctx) { self.github_update_prompt(ctx); }
         ctx.request_repaint_after(Duration::from_millis(1000));
     }
 }

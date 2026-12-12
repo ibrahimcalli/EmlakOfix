@@ -1,6 +1,6 @@
 [package]
 name = "emlak-ofis"
-version = "1.9.3"
+version = "1.9.5"
 edition = "2021"
 description = "Emlak ofisi portföy, CRM, mesai ve görev yönetimi"
 

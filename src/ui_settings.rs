@@ -64,6 +64,7 @@ impl App {
                 0 => self.tab_look(ui),
                 1 => self.tab_conn(ui),
                 2 => {
+                    self.github_update_section(ui);
                     self.tab_about(ui);
                     self.ext_update_section(ui);
                 }
@@ -114,6 +115,7 @@ impl App {
         });
 
         self.bg_section(ui, &mut look);
+        self.idle_section(ui);
 
         section(ui, ti("Buton renkleri"), ti("Seçtiğiniz renk düğmeleri (Kaydet, Ekle…), başlıkları, seçili menüyü ve bağlantıları boyar."), |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -422,6 +424,7 @@ impl App {
 
         section(ui, ti("Programı güncelleme (özet)"), ti("Ayrıntılı anlatım KURULUM.docx dosyasındaki \"Güncelleme\" bölümündedir. Güncelleme kutusu bu sayfanın altındadır."), |ui| {
             for (i, t) in [
+                "Program açılışta GitHub’daki kararlı sürümü sessizce kontrol eder. Yeni sürüm varsa girişten sonra onayınızı ister; yalnızca Şimdi güncelle dediğinizde indirir ve kurar.",
                 "Yönetici ana bilgisayarda: aşağıdaki \"Güncelleme paketi seç (.zip)\" ile paketi seçip \"Kur ve yeniden başlat\" der. Program kapanır, kurar ve kendiliğinden açılır.",
                 "Yeni sürüm açılmazsa ya da hata verirse program eski sürüme kendiliğinden döner.",
                 "Yönetici kurunca paket ana bilgisayara da yüklenir; diğer bilgisayarlar açılışta \"Yeni sürüm hazır\" bildirimi görür ve eski sürümle çalışmaya devam edebilir.",

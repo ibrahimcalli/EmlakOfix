@@ -680,14 +680,15 @@ impl App {
     }
 
     /// Paketi kurar: yönetici ise önce sunucuya da yükler (diğer bilgisayarlar görsün), sonra yeniden başlatır.
-    fn run_install(&mut self, pkg: crate::updater::Package) {
+    pub(crate) fn run_install(&mut self, pkg: crate::updater::Package) {
         self.ext.upd_busy = true;
         self.ext.upd_msg = "Kuruluyor… program kapanıp kendiliğinden yeniden açılacak.".into();
         let admin = self.me.is_admin();
         self.bg(
             move |api| -> Result<(), String> {
                 if admin {
-                    let _ = api.post::<Value>("/api/backup", &json!({}));
+                    api.post::<Value>("/api/backup", &json!({}))
+                        .map_err(|e| format!("Güncelleme öncesi yedek alınamadı; kurulum durduruldu: {e}"))?;
                     for (pl, bytes) in &pkg.bins {
                         let sig = pkg.sigs.get(pl).cloned().unwrap_or_default();
                         let _ = api.send_bytes("POST", &format!("/api/update/upload?platform={pl}&version={}&sig={}", pkg.version, url_encode(&sig)), bytes);
