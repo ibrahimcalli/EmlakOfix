@@ -23,6 +23,13 @@ pub struct ExportData {
 pub const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/DejaVuSans.ttf");
 pub const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/DejaVuSans-Bold.ttf");
 
+fn resolved_map_link(p: &Portfolio, language: Lang) -> Option<String> {
+    let location=crate::neighborhood::resolve(&p.district,&p.neighborhood,p.lat,p.lon)?;
+    let url=map_url(location.lat,location.lon);
+    let label=match location.kind { "neighborhood" => Some("Yaklaşık mahalle merkezi"), "unverified" => Some("Doğrulanmamış konum"), _ => None };
+    Some(match label { Some(label)=>format!("{} — {}",tr(language,label),url),None=>url })
+}
+
 /// Belge diline göre ilan açıklaması (boşsa Türkçe metne düşer).
 pub fn desc_for(p: &Portfolio, lg: Lang) -> &str {
     let t = match lg {
@@ -97,8 +104,8 @@ pub fn whatsapp_text(p: &Portfolio, s: &OutputSettings, agent: &Option<Agent>, l
         t.push_str(&format!("\n{}{}\n", d, if desc_for(p, lg).chars().count() > 350 { "…" } else { "" }));
     }
     if s.show_map_link {
-        if let (Some(la), Some(lo)) = (p.lat, p.lon) {
-            t.push_str(&format!("\nKonum: {}\n", map_url(la, lo)));
+        if let Some(link) = resolved_map_link(p, lg) {
+            t.push_str(&format!("\n{}\n", lbl(lg, "Konum (harita)", &link)));
         }
     }
     if let Some(a) = agent {
@@ -290,8 +297,8 @@ pub fn write_pdf(d: &ExportData, path: &Path) -> Result<(), String> {
     }
 
     if s.show_map_link {
-        if let (Some(la), Some(lo)) = (p.lat, p.lon) {
-            doc.push(Paragraph::new(lbl(lg, "Konum (harita)", &map_url(la, lo))).styled(Style::new().with_font_size(9).with_color(accent)));
+        if let Some(link) = resolved_map_link(p, lg) {
+            doc.push(Paragraph::new(lbl(lg, "Konum (harita)", &link)).styled(Style::new().with_font_size(9).with_color(accent)));
             doc.push(Break::new(0.8));
         }
     }
@@ -465,8 +472,8 @@ pub fn write_docx(d: &ExportData, path: &Path) -> Result<(), String> {
         }
     }
     if s.show_map_link {
-        if let (Some(la), Some(lo)) = (p.lat, p.lon) {
-            docx = docx.add_paragraph(Paragraph::new().add_run(text(&lbl(lg, "Konum (harita)", &map_url(la, lo)), 18, false, &accent)));
+        if let Some(link) = resolved_map_link(p, lg) {
+            docx = docx.add_paragraph(Paragraph::new().add_run(text(&lbl(lg, "Konum (harita)", &link), 18, false, &accent)));
         }
     }
 
@@ -583,5 +590,19 @@ mod tests {
         let tr_ = whatsapp_text(&p2, &OutputSettings::default(), &None, Lang::Tr);
         assert!(tr_.contains("Satılık Villa") && tr_.contains("Fiyat:"));
         assert_eq!(Lang::from_code("xx"), Lang::Tr);
+    }
+}
+
+#[cfg(test)]
+mod map_link_tests {
+    use super::*;
+    #[test]
+    fn documents_use_labeled_neighborhood_fallback_for_wrong_or_missing_coordinates() {
+        let mut p=Portfolio::new_blank();p.district="Fethiye".into();p.neighborhood="Patlangıç".into();p.lat=Some(36.0);p.lon=Some(37.0);
+        let link=resolved_map_link(&p,Lang::Tr).unwrap();
+        assert!(link.contains("Yaklaşık mahalle merkezi"));
+        assert!(!link.contains("q=36.000000,37.000000"));
+        p.lat=None;p.lon=None;
+        assert!(resolved_map_link(&p,Lang::En).unwrap().contains("Approximate neighborhood center"));
     }
 }

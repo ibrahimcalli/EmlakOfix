@@ -594,10 +594,12 @@ impl App {
             ui.label(RichText::new(ti("Adres")).color(muted()).small());
             ui.label(&p.address);
         }
-        if let (Some(la), Some(lo)) = (p.lat, p.lon) {
+        if let Some(location) = crate::neighborhood::resolve(&p.district, &p.neighborhood, p.lat, p.lon) {
+            let (la,lo)=(location.lat,location.lon);
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("Konum: {:.5}, {:.5}", la, lo)).color(muted()));
+                if location.kind != "coordinate" { ui.colored_label(Color32::from_rgb(215,160,45), crate::neighborhood::reason_text(location.reason)); }
                 if ui.button(ti("Haritada aç")).clicked() {
                     self.open_url(&map_url(la, lo));
                 }

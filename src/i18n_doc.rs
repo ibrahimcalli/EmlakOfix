@@ -41,6 +41,8 @@ impl Lang {
 
 /// (Türkçe, İngilizce, Almanca, Rusça)
 const T: &[(&str, &str, &str, &str)] = &[
+    ("Yaklaşık mahalle merkezi", "Approximate neighborhood center", "Ungefähre Nachbarschaftsmitte", "Примерный центр района"),
+    ("Doğrulanmamış konum", "Unverified location", "Ungeprüfter Standort", "Непроверенное местоположение"),
     ("İlan No", "Listing No", "Inseratsnr.", "№ объявления"),
     ("Konum", "Location", "Lage", "Расположение"),
     ("Fiyat", "Price", "Preis", "Цена"),
