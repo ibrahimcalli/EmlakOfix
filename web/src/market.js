@@ -1,3 +1,5 @@
+import {renderMarket} from './market_view.js';
+import {safeEqual,sha256Hex} from './crypto.js';
 import {first,run} from './env.js';
 import {html,htmlResponse,redirect} from './util.js';
 import {shell,secured} from './admin_ui.js';
@@ -20,7 +22,12 @@ function clean(data){
   const favorites=data.favorites.map(x=>{
     const {title,price,sqm}=x;
     if(!validText(title)||!positive(price)||!positive(sqm)||!positive(price/sqm)) throw Error();
-    return {...location(x),title,price,sqm};
+    const item={...location(x),title,price,sqm};
+    if(Number.isSafeInteger(x.id)&&x.id>0) item.id=x.id;
+    for(const key of ['description','contact','phones','rooms','age','last']){
+      if(typeof x[key]==='string') item[key]=x[key].slice(0,key==='description'?20000:500);
+    }
+    return item;
   });
   return JSON.stringify({markets,favorites});
 }
@@ -34,17 +41,35 @@ function report(row){
   <h2>Favoriler (${favorites.length})</h2>
   ${favorites.map(x=>html`<article class="card"><h3>${x.title}</h3><p>${x.area} · ${x.category} · ${fmt(x.sqm)} m²</p><strong>${fmt(x.price)} TL · ${fmt(x.price/x.sqm)} TL/m²</strong></article>`)}`;
 }
-export async function publicMarket(env){
+export async function publicMarket(env,route){
   const exists=await first(env,"SELECT name FROM sqlite_master WHERE type='table' AND name='market_snapshot'");
   const row=exists && await first(env,'SELECT stamp,payload FROM market_snapshot WHERE id=1 AND published=1');
-  if(!row) return secured(redirect(path,302));
-  return secured(htmlResponse(html`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Mahalle fiyatları ve favoriler</title><link rel="stylesheet" href="/site.css">
-  <style>main{max-width:1100px;margin:auto;padding:24px}th,td{text-align:left;padding:12px;border-bottom:1px solid #aaa6}article{padding:16px;margin:12px 0;border:1px solid #aaa6;border-radius:12px;overflow-wrap:anywhere}</style>
-  <main><a href="/">← Ana sayfa</a><h1>Mahalle fiyatları ve favoriler</h1>${report(row)}</main></html>`));
+  if(!row) return secured(redirect('/admin/'+route,302));
+  return renderMarket(row,route,false);
+}
+
+// This token only replaces the private snapshot. It cannot read CRM or publish.
+export async function syncMarket(request,env){
+  if(request.method!=='POST') return new Response(null,{status:405});
+  const token=request.headers.get('authorization')||'';
+  if(!/^Bearer [a-f0-9]{64}$/.test(token)) return new Response(null,{status:401});
+  const key=await first(env,'SELECT digest FROM market_writer WHERE id=1');
+  if(!key || !await safeEqual(key.digest,await sha256Hex(token.slice(7)))) return new Response(null,{status:403});
+  const len=Number(request.headers.get('content-length'));
+  if(!(len>0&&len<=1000000)) return new Response(null,{status:413});
+  let payload;
+  try { payload=clean(await request.json()); } catch { return new Response(null,{status:400}); }
+  await run(env,table);
+  await run(env,'INSERT INTO market_snapshot(id,stamp,payload,published) VALUES(1,?,?,0) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp,payload=excluded.payload,published=0 WHERE payload<>excluded.payload',new Date().toISOString(),payload);
+  return new Response(null,{status:204});
 }
 export async function handle(ctx,parts){
-  if(parts.join('/')!=='ayarlar/piyasa') return;
+  const route=parts.join('/');
+  if(/^(piyasa|favoriler(?:\/\d+)?)$/.test(route)){
+    await run(ctx.env,table);
+    return renderMarket(await first(ctx.env,'SELECT stamp,payload FROM market_snapshot WHERE id=1'),route,true);
+  }
+  if(route!=='ayarlar/piyasa') return;
   const {env,csrf}=ctx;
   await run(env,table);
   const error=(msg)=>shell(ctx,{title:'Piyasa',body:html`<p>${msg}</p><a href="${path}">Geri dön</a>`},400);
@@ -69,7 +94,7 @@ export async function handle(ctx,parts){
   const row=await first(env,'SELECT * FROM market_snapshot WHERE id=1');
   const token=html`<input type="hidden" name="_csrf" value="${csrf}">`;
   return shell(ctx,{title:'Piyasa ve favoriler',active:path,body:html`
-  <div class="card"><p>Rust Gayrimenkul Web → Favoriler bölümünden indirdiğiniz dosyayı seçin. Her yükleme önceki listeyi değiştirir ve herkese açık paylaşımı kapatır.</p>
+  <div class="card"><p><a href="/admin/piyasa">Mahalle fiyatları</a> · <a href="/admin/favoriler">Favoriler</a></p><p>Masaüstü değişiklikleri otomatik aktarılır. Açıklama ve CRM her zaman yönetim kullanıcılarına özeldir. Elle aktarım için dosya seçin. Her yükleme önceki listeyi değiştirir ve herkese açık paylaşımı kapatır.</p>
   <form method="post" enctype="multipart/form-data">${token}<input type="hidden" name="action" value="import"><input type="file" name="snapshot" accept=".json" required><button class="btn primary">Yükle</button></form></div>
   ${row?html`<div class="card"><form method="post">${token}<input type="hidden" name="stamp" value="${row.stamp}">
     ${row.published?html`<a href="/piyasa">Herkese açık sayfa</a> <button name="action" value="private" class="btn">Yalnızca yönetim kullanıcılarına göster</button>`:

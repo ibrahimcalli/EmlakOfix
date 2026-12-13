@@ -1,4 +1,4 @@
-import { publicMarket } from "./market.js";
+import { publicMarket, syncMarket } from "./market.js";
 // Cloudflare Worker girisi: /api/sync (program), /media /img (R2), /admin (yonetim), geri kalani genel site.
 import { jsonResponse, textResponse } from './util.js';
 import { handleSync } from './sync.js';
@@ -10,8 +10,10 @@ import { ensureSeed } from './seed.js';
 export async function route(request, env, ctx) {
   const url = new URL(request.url);
   const p = url.pathname;
-  if (p === "/piyasa") return publicMarket(env);
+
   try {
+    if (/^\/(piyasa|favoriler(?:\/\d+)?)$/.test(p)) return await publicMarket(env,p.slice(1));
+    if (p === '/api/market-sync') return await syncMarket(request,env);
     if (p.startsWith('/api/sync/')) { await ensureSeed(env); return await handleSync(request, env, url); }
     if (p.startsWith('/media/') || p.startsWith('/img/')) return await handleMedia(request, env, url);
     // statik varliklar (logo, css, js) ASSETS baglamasindan
