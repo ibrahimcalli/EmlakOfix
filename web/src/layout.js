@@ -172,7 +172,7 @@ function footerHtml(pc) {
   <div class="ftr-col"><strong class="ftr-title">${t(pc.lang, 'contact_info')}</strong>
     <ul class="ftr-list">${s.phone ? html`<li><a href="${telHref(s.phone)}">${s.phone}</a></li>` : ''}${s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : ''}${s.address ? html`<li>${s.address}</li>` : ''}</ul></div>
   <div class="ftr-col">${socialLinks(pc, 'social') ? html`<strong class="ftr-title">${t(pc.lang, 'followus')}</strong>${socialLinks(pc)}` : ''}</div>
-</div><div class="ftr-bottom"><div class="wrap"><p>${footerText(pc)}</p></div></div></footer>`;
+</div><div class="ftr-bottom"><div class="wrap"><p>${footerText(pc)}</p></div></div><div class="wrap"><a href="/piyasa">Mahalle fiyatları ve favoriler</a></div></footer>`;
 }
 
 // ---------- guvenlik basliklari

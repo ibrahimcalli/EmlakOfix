@@ -1,3 +1,4 @@
+import * as market from "./market.js";
 // Yonetim paneli girisi: /admin ve /admin/* (giris, kurulum, SSO, oturum, CSRF, bolum yonlendirme).
 import { html, raw, esc, redirect, htmlResponse, jsonResponse, safeUrl } from './util.js';
 import { all, run, logActivity } from './env.js';
@@ -11,7 +12,7 @@ import * as listings from './admin_listings.js';
 import * as content from './admin_content.js';
 import * as system from './admin_system.js';
 
-const MODULES = [listings, content, system];
+const MODULES = [market, listings, content, system];
 const last = (o, k) => (o[k] ? String(o[k][o[k].length - 1]) : '');
 
 function loginPage(msg, token, next, setCookie, status = 200) {

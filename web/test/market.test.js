@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeEnv} from './shim.js';
+import {adminSession} from '../src/admin_kit.js';
+import {call} from '../src/testkit.js';
+import {ensureSeed} from '../src/seed.js';
+
+test('Piyasa yayını oturum, onay ve yeni aktarım',async()=>{
+ const env=makeEnv();
+ await ensureSeed(env);
+ const a=await adminSession(env);
+ const path='/admin/ayarlar/piyasa';
+ const file=new Blob([JSON.stringify({version:1,markets:[{area:'Foça',category:'Villa',mean:1234,median:1234,count:2}],favorites:[{area:'Foça',category:'Villa',price:123400,sqm:100,title:'Özel <b>ilan</b>',phone:'secret-info'}]})]);
+ const upload=()=>a.post(path,{action:'import',snapshot:file});
+ assert.equal((await call(env,path)).status,302);
+ assert.equal((await upload()).status,303);
+ assert.equal((await call(env,'/piyasa')).status,302);
+ const preview=await (await a.get(path)).text();
+ assert.match(preview,/Özel &lt;b&gt;/);
+ const stamp=preview.match(/name="stamp" value="([^"]+)"/)[1];
+ const publish={action:'public',stamp,confirm:'yes'};
+ assert.equal((await a.post(path,publish,{csrfToken:'wrong'})).status,403);
+ assert.equal((await a.post(path,{action:'public',stamp})).status,400);
+ assert.equal((await a.post(path,publish)).status,303);
+ const page=await call(env,'/piyasa');
+ assert.equal(page.status,200);
+ assert.equal(page.headers.get('cache-control'),'no-store');
+ const body=await page.text();
+ assert.match(body,/1\.234/);
+ assert.doesNotMatch(body,/secret-info/);
+ assert.equal((await a.post(path,{action:'private'})).status,303);
+ assert.equal((await call(env,'/piyasa')).status,302);
+ await a.post(path,publish);
+ await upload();
+ assert.equal((await call(env,'/piyasa')).status,302);
+ assert.equal((await a.post(path,publish)).status,400);
+});

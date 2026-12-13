@@ -1,3 +1,4 @@
+import { publicMarket } from "./market.js";
 // Cloudflare Worker girisi: /api/sync (program), /media /img (R2), /admin (yonetim), geri kalani genel site.
 import { jsonResponse, textResponse } from './util.js';
 import { handleSync } from './sync.js';
@@ -9,6 +10,7 @@ import { ensureSeed } from './seed.js';
 export async function route(request, env, ctx) {
   const url = new URL(request.url);
   const p = url.pathname;
+  if (p === "/piyasa") return publicMarket(env);
   try {
     if (p.startsWith('/api/sync/')) { await ensureSeed(env); return await handleSync(request, env, url); }
     if (p.startsWith('/media/') || p.startsWith('/img/')) return await handleMedia(request, env, url);

@@ -13,7 +13,7 @@ export const NAV = [
     ['/admin/yazilar', 'Blog yazıları'], ['/admin/haberler', 'Haberler'], ['/admin/kategoriler', 'Blog kategorileri'],
     ['/admin/sayfalar', 'Sayfalar'], ['/admin/bannerlar', 'Bannerlar'], ['/admin/medya', 'Medya kitaplığı'],
   ]],
-  ['Site', [['/admin/ayarlar/gorunum', 'Tema ve Görünüm'], ['/admin/ayarlar/genel', 'Genel ayarlar']]],
+  ['Site', [['/admin/ayarlar/piyasa', 'Piyasa ve favoriler'], ['/admin/ayarlar/gorunum', 'Tema ve Görünüm'], ['/admin/ayarlar/genel', 'Genel ayarlar']]],
   ['Sistem', [['/admin/kullanicilar', 'Kullanıcılar'], ['/admin/yedek', 'Yedek'], ['/admin/gunluk', 'Etkinlik günlüğü'], ['/admin/testler', 'Testler']]],
 ];
 
