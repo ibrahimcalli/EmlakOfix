@@ -17,6 +17,61 @@ pub fn take_notice() -> Option<(bool, String)> {
     Some((k == "tamam", m.trim().to_string()))
 }
 
+struct Staging(PathBuf);
+impl Drop for Staging {
+    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+fn staging(dir: &Path) -> Result<Staging, String> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    loop {
+        let name = format!(".restore-{}-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        let path = dir.join(name);
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)] {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        match builder.create(&path) {
+            Ok(()) => return Ok(Staging(path)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+// Move the entire old SQLite file set aside before installing. Never discard a
+// sidecar before success; a failed rename must leave the original set usable.
+fn install(staged: &Path, dir: &Path, rollback: &Path) -> Result<(), String> {
+    let mut moved = Vec::new();
+    let result = (|| -> std::io::Result<()> {
+        for name in ["emlak.db", "emlak.db-wal", "emlak.db-shm", "emlak.db-journal"] {
+            let from = dir.join(name);
+            match std::fs::symlink_metadata(&from) {
+                Ok(meta) if meta.is_file() => {
+                    std::fs::rename(&from, rollback.join(name))?;
+                    moved.push(name);
+                }
+                Ok(_) => return Err(std::io::Error::other("SQLite yolu normal dosya değil")),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+                Err(e) => return Err(e),
+            }
+        }
+        std::fs::rename(staged, dir.join("emlak.db"))
+    })();
+    if let Err(e) = result {
+        for name in moved.into_iter().rev() {
+            if let Err(rollback_error) = std::fs::rename(rollback.join(name), dir.join(name)) {
+                return Err(format!("Yedek yerine konamadı: {e}; önceki veri {} altında korundu: {rollback_error}", rollback.display()));
+            }
+        }
+        return Err(format!("Yedek yerine konamadı: {e}"));
+    }
+    Ok(())
+}
+
 /// Yedek dosyasını doğrular ve `data_dir/emlak.db` yerine koyar. Mevcut veri `yedekler/` altına saklanır.
 pub fn restore(data_dir: &Path, src: &Path, pw: &str) -> Result<String, String> {
     let raw = std::fs::read(src).map_err(|e| format!("Yedek okunamadı: {e}"))?;
@@ -29,8 +84,18 @@ pub fn restore(data_dir: &Path, src: &Path, pw: &str) -> Result<String, String> 
         return Err("Bu dosya bir Emlak Ofis yedeği (SQLite) değil.".into());
     }
     std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
-    let tmp = data_dir.join("emlak_geri_yukleme.tmp");
-    std::fs::write(&tmp, &plain).map_err(|e| e.to_string())?;
+    let stage = staging(data_dir)?;
+    let tmp = stage.0.join("incoming.db");
+    {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)] {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(&tmp).and_then(|mut f| { f.write_all(&plain)?; f.sync_all() }).map_err(|e| e.to_string())?;
+    }
     let check = (|| -> Result<(), String> {
         let c = rusqlite::Connection::open_with_flags(&tmp, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| e.to_string())?;
         let ic: String = c.query_row("PRAGMA integrity_check", [], |r| r.get(0)).map_err(|e| e.to_string())?;
@@ -52,25 +117,31 @@ pub fn restore(data_dir: &Path, src: &Path, pw: &str) -> Result<String, String> 
     let mut saved = String::new();
     if db.exists() {
         let dir = data_dir.join("yedekler");
-        let _ = std::fs::create_dir_all(&dir);
-        let target = dir.join(format!("emlak_geri_yukleme_oncesi_{}.db", chrono::Local::now().format("%Y%m%d_%H%M%S")));
-        // tutarlı kopya (WAL dahil): VACUUM INTO
-        let ok = rusqlite::Connection::open(&db)
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let backup_stage = staging(&dir)?;
+        let target = backup_stage.0.join("previous.db");
+        // A raw copy is not a valid fallback: committed data may still be in WAL.
+        rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
             .and_then(|c| c.execute("VACUUM INTO ?1", [target.to_string_lossy().to_string()]).map(|_| ()))
-            .is_ok();
-        if !ok {
-            std::fs::copy(&db, &target).map_err(|e| {
-                let _ = std::fs::remove_file(&tmp);
-                format!("Mevcut veri saklanamadı, geri yükleme iptal edildi: {e}")
-            })?;
+            .map_err(|e| format!("Mevcut veri saklanamadı, geri yükleme iptal edildi: {e}"))?;
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
         }
-        saved = target.display().to_string();
+        let target_name = format!("emlak_geri_yukleme_oncesi_{}.db", backup_stage.0.file_name().unwrap().to_string_lossy());
+        let final_backup = dir.join(target_name);
+        std::fs::rename(&target, &final_backup).map_err(|e| e.to_string())?;
+        saved = final_backup.display().to_string();
     }
-    for ext in ["db-wal", "db-shm"] {
-        let _ = std::fs::remove_file(data_dir.join(format!("emlak.{ext}")));
+    let rollback = stage.0.join("previous");
+    std::fs::create_dir(&rollback).map_err(|e| e.to_string())?;
+    if let Err(e) = install(&tmp, data_dir, &rollback) {
+        // If rollback itself failed, keep every remaining old file for recovery.
+        if std::fs::read_dir(&rollback).map(|mut it| it.next().is_some()).unwrap_or(true) {
+            std::mem::forget(stage);
+        }
+        return Err(e);
     }
-    let _ = std::fs::remove_file(&db);
-    std::fs::rename(&tmp, &db).map_err(|e| format!("Yedek yerine konamadı: {e}"))?;
     Ok(saved)
 }
 
@@ -106,6 +177,39 @@ pub fn run_cli(args: &[String]) -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temporary_restore_install_failure_preserves_database_and_sidecars() {
+        let dir = std::env::temp_dir().join(format!("eo-restore-failure-{}", rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let stage = staging(&dir).unwrap();
+        let rollback = stage.0.join("rollback");
+        std::fs::create_dir(&rollback).unwrap();
+        for name in ["emlak.db", "emlak.db-wal", "emlak.db-shm", "emlak.db-journal"] {
+            std::fs::write(dir.join(name), name).unwrap();
+        }
+        assert!(install(&stage.0.join("missing.db"), &dir, &rollback).is_err());
+        for name in ["emlak.db", "emlak.db-wal", "emlak.db-shm", "emlak.db-journal"] {
+            assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), name);
+        }
+        drop(stage);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn temporary_restore_vacuum_failure_leaves_existing_database_untouched() {
+        let dir = std::env::temp_dir().join(format!("eo-restore-vacuum-{}", rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let backup = dir.join("backup.db");
+        { let c = rusqlite::Connection::open(&backup).unwrap(); c.execute_batch("CREATE TABLE portfolios(id INTEGER)").unwrap(); }
+        let live = dir.join("live");
+        std::fs::create_dir(&live).unwrap();
+        std::fs::write(live.join("emlak.db"), b"broken existing database").unwrap();
+        assert!(restore(&live, &backup, "").is_err());
+        assert_eq!(std::fs::read(live.join("emlak.db")).unwrap(), b"broken existing database");
+        assert!(!std::fs::read_dir(&live).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(".restore-")));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn geri_yukleme_dogrular_ve_eskiyi_saklar() {

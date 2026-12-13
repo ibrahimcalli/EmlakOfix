@@ -130,6 +130,13 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
 /// `trusted` doluysa her platform dosyasının geçerli imzası ZORUNLUDUR.
 pub fn read_package_with(path: &Path, trusted: &str) -> Result<Package, String> {
     let f = std::fs::File::open(path).map_err(|e| format!("Dosya açılamadı: {e}"))?;
+    read_package_from_file(f, trusted)
+}
+
+/// Read the same handle whose downloaded bytes were verified.
+pub fn read_package_from_file(mut f: std::fs::File, trusted: &str) -> Result<Package, String> {
+    use std::io::Seek;
+    f.rewind().map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(f).map_err(|_| "Bu bir güncelleme paketi (.zip) değil.".to_string())?;
     let manifest = read_entry(&mut zip, "surum.json", 64 * 1024)?;
     let m: Manifest = serde_json::from_slice(&manifest).map_err(|e| format!("surum.json okunamadı: {e}"))?;
@@ -282,6 +289,32 @@ pub fn install_and_restart(new_bytes: &[u8]) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn temporary_zip_manifest_limit_and_verified_handle_reuse() {
+        let dir = std::env::temp_dir().join(format!("eo-zip-limit-{}", rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("large.zip");
+        {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+            zip.start_file("surum.json", zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(&vec![b' '; 64 * 1024 + 1]).unwrap();
+            zip.finish().unwrap();
+        }
+        assert!(read_package_with(&path, "").unwrap_err().contains("boyut"));
+        let good = dir.join("verified.zip");
+        make_zip(&good, &vec![7; 1_200_000], true);
+        let mut file = std::fs::File::open(&good).unwrap();
+        // A downloader hands off a handle positioned at EOF.
+        use std::io::{Seek, SeekFrom};
+        file.seek(SeekFrom::End(0)).unwrap();
+        #[cfg(unix)] {
+            std::fs::remove_file(&good).unwrap();
+            std::fs::write(&good, b"replaced pathname").unwrap();
+        }
+        assert_eq!(read_package_from_file(file, "").unwrap().version, "9.9.9");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn surum_karsilastirma() {

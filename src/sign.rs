@@ -35,19 +35,25 @@ pub fn generate() -> (String, String) {
     (B64.encode(sk.to_bytes()), B64.encode(sk.verifying_key().to_bytes()))
 }
 
+fn write_secret(path: &Path, secret: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(secret.as_bytes())?;
+    file.sync_all()
+}
+
 /// `--anahtar-uret <önek>`: <önek>.gizli yazar, açık anahtarı ekrana basar.
 pub fn cli_generate(prefix: &str) -> Result<(), String> {
     let (sec, public) = generate();
     let path = format!("{prefix}.gizli");
-    if Path::new(&path).exists() {
-        return Err(format!("{path} zaten var; üzerine yazılmadı."));
-    }
-    std::fs::write(&path, &sec).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
+    write_secret(Path::new(&path), &sec).map_err(|e| e.to_string())?;
     println!("Gizli anahtar yazıldı: {path}  (KİMSEYLE PAYLAŞMAYIN, GitHub'a yüklemeyin, yedeğini güvenli yerde tutun)");
     println!("Açık anahtar (programda Ayarlar > Hakkında > 'Güvenilir yayıncı anahtarı' alanına yapıştırın):");
     println!("{public}");
@@ -269,16 +275,36 @@ pub fn generate_into(dir: &Path) -> Result<(std::path::PathBuf, String), String>
     let (sec, public) = generate();
     let mut path = dir.join("emlak_ofis_anahtar.gizli");
     let mut n = 2;
-    while path.exists() {
-        path = dir.join(format!("emlak_ofis_anahtar_{n}.gizli"));
-        n += 1;
+    loop {
+        match write_secret(&path, &sec) {
+            Ok(()) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                path = dir.join(format!("emlak_ofis_anahtar_{n}.gizli"));
+                n += 1;
+            }
+            Err(e) => return Err(e.to_string()),
+        }
     }
-    std::fs::write(&path, &sec).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
-    let _ = std::fs::write(dir.join(path.file_stem().map(|s| format!("{}.acik.txt", s.to_string_lossy())).unwrap_or_else(|| "acik.txt".into())), &public);
+    std::fs::write(dir.join(path.file_stem().map(|s| format!("{}.acik.txt", s.to_string_lossy())).unwrap_or_else(|| "acik.txt".into())), &public).map_err(|e| e.to_string())?;
     Ok((path, public))
+}
+
+#[cfg(test)]
+mod secret_file_tests {
+    #[test]
+    fn generated_temporary_key_is_private_and_never_overwritten() {
+        let dir = std::env::temp_dir().join(format!("eo-secret-{}-{}", std::process::id(), rand::random::<u64>()));
+        std::fs::create_dir(&dir).unwrap();
+        let prefix = dir.join("publisher");
+        super::cli_generate(prefix.to_str().unwrap()).unwrap();
+        let path = prefix.with_extension("gizli");
+        let original = std::fs::read(&path).unwrap();
+        assert!(super::cli_generate(prefix.to_str().unwrap()).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

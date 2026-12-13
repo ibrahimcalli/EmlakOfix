@@ -180,7 +180,7 @@ fn fetch_package(release: &Release) -> Result<Package, String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("Güncelleme klasörü açılamadı: {e}"))?;
     let path = dir.join(format!("paket-{}-{}.zip", std::process::id(), rand::random::<u64>()));
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
+    options.read(true).write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -190,8 +190,7 @@ fn fetch_package(release: &Release) -> Result<Package, String> {
         let mut file = options.open(&path).map_err(|e| format!("Güncelleme dosyası oluşturulamadı: {e}"))?;
         copy_verified(response.into_reader(), &mut file, asset, &digest)?;
         file.sync_all().map_err(|e| format!("Güncelleme dosyası kaydedilemedi: {e}"))?;
-        drop(file);
-        let package = updater::read_package(&path)?;
+        let package = updater::read_package_from_file(file, &updater::trusted_key())?;
         validate_package(&package, release, updater::platform(), std::env::consts::ARCH)?;
         Ok(package)
     })();

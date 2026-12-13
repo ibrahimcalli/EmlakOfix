@@ -356,6 +356,7 @@ impl App {
         let doing_work = self.busy > usize::from(self.polling)
             || self.test_busy
             || self.ext.upd_busy
+            || self.ext.github_busy
             || self.form.saving
             || self.exporting
             || self.flush_busy;
