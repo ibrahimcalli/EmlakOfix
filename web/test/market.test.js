@@ -66,3 +66,26 @@ test('Özel raporlar, aktarım ve CRM gizliliği',async()=>{
    assert.doesNotMatch(await r.text(),/Özel|555123/);
  }
 });
+
+test('Favoriler ilçe ve mahalle grupları, ortak filtreler ve özel bilgi sınırı',async()=>{
+ const {renderMarket}=await import('../src/market_view.js');
+ const rows=[
+  {id:4,area:'Seydikemer / Güneşli Mh.',category:'Arsa',title:'Güneşli tarla',sqm:100,price:500000,contact:'GİZLİ KİŞİ',phones:'GİZLİ TELEFON'},
+  {id:7,area:'Foça Mh.',category:'Villa',title:'<script>Özel ilan</script>',sqm:120,price:6000000},
+  {id:8,area:'Foça Mh.',category:'Daire',title:'Bahçeli ev',sqm:80,price:4000000}
+ ];
+ const body=await renderMarket({payload:JSON.stringify({markets:[],favorites:rows}),stamp:'2026-12-18'},'favoriler',false).text();
+ assert.match(body,/data-region/);assert.match(body,/Seydikemer/);assert.match(body,/Foça Mh\./);
+ assert.equal((body.match(/data-group/g)||[]).length,2);
+ assert.equal((body.match(/data-record/g)||[]).length,3);
+ assert.match(body,/id="district"/);assert.match(body,/id="kind"/);assert.match(body,/type="search"/);
+ assert.match(body,/favoriler\/7/);assert.match(body,/&lt;script&gt;/);
+ assert.doesNotMatch(body,/GİZLİ KİŞİ|GİZLİ TELEFON|<script>Özel/);
+});
+
+test('Piyasa ve favori araması Türkçe harf, büyük küçük harf ve çoklu kelime',async()=>{
+ const {matches}=await import('../public/assets/market.js');
+ assert.equal(matches('FETHİYE Foça Mahallesi Işık ÇAĞRI Villa','foca isik cagri'),true);
+ assert.equal(matches('Seydikemer Güneşli Mh. Satılık Arsa','GUNESLI arsa'),true);
+ assert.equal(matches('Foça Satılık Villa','foça daire'),false);
+});
