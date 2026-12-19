@@ -659,9 +659,10 @@ fn route(st: &State, method: &str, path: &str, q: &HashMap<String, String>, toke
             need_admin(&me)?;
             let pid: i64 = id.parse().unwrap_or(0);
             let title: String = db.conn.query_row("SELECT title FROM portfolios WHERE id=?1", rusqlite::params![pid], |r| r.get(0)).unwrap_or_default();
+            let published_here=crate::site_restore::published_here(db,pid);
             let remote_id=crate::site_restore::remote_id(db,pid);
             db.delete_portfolio(pid)?;
-            crate::web::delete_remote_bg(db, remote_id);
+            if published_here {crate::web::delete_remote_bg(db, remote_id);}
             aud(db, &me, "Portföy silindi", &format!("P-{:05} {}", pid, title));
             done()
         }

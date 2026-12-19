@@ -31,6 +31,15 @@ pub fn site_key(url: &str) -> String {
         s.into()
     }
 }
+pub fn published_here(db: &Db, id: i64) -> bool {
+    db.conn
+        .query_row(
+            "SELECT web_status='Yayında' FROM portfolios WHERE id=?",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )
+        .unwrap_or(false)
+}
 pub fn remote_id(db: &Db, id: i64) -> i64 {
     let (url, _) = crate::web::site(db);
     db.conn.query_row("SELECT remote_id FROM site_recovery WHERE site=? AND local_id=? ORDER BY remote_id LIMIT 1",params![site_key(&url),id],|r|r.get(0)).unwrap_or(id)
@@ -576,6 +585,21 @@ mod tests {
             .query_row("SELECT count(*) FROM portfolios", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+    #[test]
+    fn local_draft_deletion_does_not_remove_the_site_listing() {
+        let (db, me) = db();
+        let v = row();
+        let result = recover_one(&db, &me, &v, |_| Ok(image())).unwrap();
+        let id = result["id"].as_i64().unwrap();
+        assert!(!published_here(&db, id));
+        db.conn
+            .execute(
+                "UPDATE portfolios SET web_status='Yayında' WHERE id=?",
+                [id],
+            )
+            .unwrap();
+        assert!(published_here(&db, id));
     }
     #[test]
     fn sparse_cover_order_and_turkish_matching() {
