@@ -50,23 +50,28 @@ fn read(db: &Db, path: &str, limit: u64) -> R<Vec<u8>> {
         }
         token = db.kv_get("web_recovery_token").unwrap_or_default();
     }
-    if !url.starts_with("https://") || token.is_empty() {
+    let public_photo = path.starts_with("/img/l/");
+    if public_photo {
+        token.clear();
+    }
+    if !url.starts_with("https://") || (!public_photo && token.is_empty()) {
         return Err(ApiErr::bad(
             "Ayarlar > Web sitesi bölümünde HTTPS site adresini ve bağlantı anahtarını tanımlayın.",
         ));
     }
-    let response = ureq::AgentBuilder::new()
+    let agent = ureq::AgentBuilder::new()
         .redirects(0)
         .timeout(Duration::from_secs(60))
-        .build()
-        .get(&format!("{url}{path}"))
-        .set("Authorization", &format!("Bearer {token}"))
-        .call()
-        .map_err(|_| {
-            ApiErr::bad(
-                "Site okunamadı. Web sitesi bağlantısını ve yetkili site anahtarını kontrol edin.",
-            )
-        })?;
+        .build();
+    let mut request = agent.get(&format!("{url}{path}"));
+    if !token.is_empty() {
+        request = request.set("Authorization", &format!("Bearer {token}"));
+    }
+    let response = request.call().map_err(|_| {
+        ApiErr::bad(
+            "Site okunamadı. Web sitesi bağlantısını ve yetkili site anahtarını kontrol edin.",
+        )
+    })?;
     let mut bytes = Vec::new();
     response
         .into_reader()
