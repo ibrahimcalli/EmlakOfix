@@ -7,7 +7,7 @@ use std::{
     io::{Cursor, Read},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        Mutex, OnceLock,
     },
     time::Duration,
 };
@@ -68,29 +68,58 @@ fn read(db: &Db, path: &str, limit: u64) -> R<Vec<u8>> {
             "Ayarlar > Web sitesi bölümünde HTTPS site adresini ve bağlantı anahtarını tanımlayın.",
         ));
     }
-    let agent = ureq::AgentBuilder::new()
-        .redirects(0)
-        .timeout(Duration::from_secs(60))
-        .build();
-    let mut request = agent.get(&format!("{url}{path}"));
-    if !token.is_empty() {
-        request = request.set("Authorization", &format!("Bearer {token}"));
+    static HTTP: OnceLock<ureq::Agent> = OnceLock::new();
+    let agent = HTTP.get_or_init(|| {
+        ureq::AgentBuilder::new()
+            .redirects(0)
+            .timeout(Duration::from_secs(25))
+            .user_agent(&format!("EmlakOfis/{}", env!("CARGO_PKG_VERSION")))
+            .build()
+    });
+    for attempt in 0..3 {
+        let mut request = agent.get(&format!("{url}{path}"));
+        if !token.is_empty() {
+            request = request.set("Authorization", &format!("Bearer {token}"));
+        }
+        match request.call() {
+            Ok(response) => {
+                let mut bytes = Vec::new();
+                match response
+                    .into_reader()
+                    .take(limit + 1)
+                    .read_to_end(&mut bytes)
+                {
+                    Ok(_) => {
+                        if bytes.len() as u64 > limit {
+                            return Err(ApiErr::bad("Site verisi boyut sınırını aştı."));
+                        }
+                        return Ok(bytes);
+                    }
+                    Err(_) if attempt < 2 => {}
+                    Err(_) => {
+                        return Err(ApiErr::bad(format!(
+                            "Site verisi tamamlanamadı: {path}. Yeniden deneyin."
+                        )))
+                    }
+                }
+            }
+            Err(error) => {
+                let retry = matches!(&error, ureq::Error::Transport(_))
+                    || matches!(&error,ureq::Error::Status(code,_) if *code==408||*code==429||*code>=500);
+                let code = match &error {
+                    ureq::Error::Status(code, _) => format!("HTTP {code}"),
+                    _ => "Ağ bağlantısı".into(),
+                };
+                if !retry || attempt == 2 {
+                    return Err(ApiErr::bad(format!(
+                        "{code}: {path} okunamadı. Bağlantıyı kontrol edip yeniden deneyin."
+                    )));
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(500 * (attempt + 1)));
     }
-    let response = request.call().map_err(|_| {
-        ApiErr::bad(
-            "Site okunamadı. Web sitesi bağlantısını ve yetkili site anahtarını kontrol edin.",
-        )
-    })?;
-    let mut bytes = Vec::new();
-    response
-        .into_reader()
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| ApiErr::bad("Site verisi tamamlanamadı."))?;
-    if bytes.len() as u64 > limit {
-        return Err(ApiErr::bad("Site verisi boyut sınırını aştı."));
-    }
-    Ok(bytes)
+    Err(ApiErr::bad("Site okuması tamamlanamadı."))
 }
 fn snapshot(db: &Db) -> R<Vec<Value>> {
     let endpoint = if db
