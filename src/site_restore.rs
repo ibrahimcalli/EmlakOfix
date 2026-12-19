@@ -14,7 +14,7 @@ use std::{
 static BUSY: AtomicBool = AtomicBool::new(false);
 static JOB: Mutex<Option<(String, i64, Value)>> = Mutex::new(None);
 pub fn ensure(db: &Db) -> R<()> {
-    db.conn.execute_batch("CREATE TABLE IF NOT EXISTS site_recovery(site TEXT NOT NULL,remote_id INTEGER NOT NULL,local_id INTEGER NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(site,remote_id));")?;
+    db.conn.execute_batch("CREATE TABLE IF NOT EXISTS site_recovery(site TEXT NOT NULL,remote_id INTEGER NOT NULL,local_id INTEGER NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(site,remote_id,local_id));")?;
     Ok(())
 }
 pub fn site_key(url: &str) -> String {
@@ -140,6 +140,7 @@ fn portfolio(v: &Value) -> R<Portfolio> {
     }
     p.status = "Taslak".into();
     p.web_status.clear();
+    p.web_home = yes(v, "on_home");
     p.owner_name.clear();
     p.owner_phone.clear();
     p.owner_email.clear();
@@ -273,8 +274,7 @@ fn decode(bytes: &[u8]) -> R<Vec<u8>> {
         .decode()
         .map_err(|_| ApiErr::bad("Fotoğraf tamamlanamadı; bu portföy kaydedilmedi."))?;
     let mut thumb = Cursor::new(Vec::new());
-    image
-        .thumbnail(360, 240)
+    image::DynamicImage::ImageRgb8(image.thumbnail(360, 240).to_rgb8())
         .write_to(&mut thumb, image::ImageFormat::Jpeg)
         .map_err(|_| ApiErr::bad("Kapak hazırlanamadı."))?;
     Ok(thumb.into_inner())
@@ -322,8 +322,8 @@ fn save(db: &Db, me: &UserInfo, v: &Value, photos: &[(Vec<u8>, Vec<u8>)]) -> R<V
         db.add_photo(new_id, full, thumb)?;
     }
     tx.execute(
-        "UPDATE portfolios SET tags=? WHERE id=?",
-        params![p.tags.join(";"), new_id],
+        "UPDATE portfolios SET tags=?,web_home=? WHERE id=?",
+        params![p.tags.join(";"), p.web_home as i64, new_id],
     )?;
     tx.execute(
         "INSERT OR REPLACE INTO site_recovery VALUES(?,?,?,?,?)",
@@ -537,6 +537,15 @@ mod tests {
             .query_row("SELECT count(*) FROM portfolios", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 2);
+        let mut newer = v.clone();
+        newer["price"] = json!(6100000.0);
+        let next = recover_one(&db, &me, &newer, |_| Ok(image())).unwrap()["id"]
+            .as_i64()
+            .unwrap();
+        assert_ne!(next, id);
+        assert_eq!(remote_id(&db, id), 1);
+        assert_eq!(remote_id(&db, next), 1);
+
         let payload: String = db
             .conn
             .query_row("SELECT payload FROM site_recovery", [], |r| r.get(0))
