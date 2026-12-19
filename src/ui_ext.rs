@@ -442,6 +442,7 @@ impl App {
     // ------------------------------------------------------------ PANEL
     pub fn ui_dashboard(&mut self, ui: &mut Ui) {
         page_title(ui, "Panel");
+        self.ui_site_restore(ui);
         let lead = self.me.is_lead();
         let mut reload = false;
         ui.horizontal(|ui| {

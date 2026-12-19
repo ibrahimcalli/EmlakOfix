@@ -117,6 +117,7 @@ pub enum View {
 #[derive(Hash, PartialEq, Eq, Clone, Debug)]
 pub enum TexKey {
     Thumb(i64),
+    SiteCover(i64,i64),
     Full(i64),
     User(i64),
     Crm(i64),
@@ -226,6 +227,7 @@ pub struct App {
     pub toasts: Vec<Toast>,
     pub idle: crate::idle::State,
     pub update_notice: Option<String>,
+    pub site_restore: crate::ui_site_restore::RestoreUi,
     pub busy: usize,
     pub offline: bool,
 
@@ -404,6 +406,7 @@ impl App {
             toasts: vec![],
             idle: Default::default(),
             update_notice: crate::updater::pending_success_notice(),
+            site_restore: Default::default(),
             busy: 0,
             offline: false,
             w_code: String::new(),
@@ -964,6 +967,7 @@ impl App {
         self.tex.insert(key.clone(), Tex::Loading);
         let k2 = key.clone();
         let (path, max) = match &key {
+            TexKey::SiteCover(id,n) => (format!("/api/web/reconcile/cover/{id}/{n}"),400),
             TexKey::Thumb(id) => (format!("/api/photos/{id}?size=thumb"), 400),
             TexKey::Full(id) => (format!("/api/photos/{id}"), 1600),
             TexKey::User(id) => (format!("/api/users/{id}/photo"), 256),

@@ -38,6 +38,8 @@ mod tests_api;
 mod updater;
 mod github_update;
 mod ui_github_update;
+mod site_restore;
+mod ui_site_restore;
 mod idle;
 mod neighborhood;
 mod ui_settings;

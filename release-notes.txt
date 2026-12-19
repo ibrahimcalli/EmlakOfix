@@ -1,3 +1,11 @@
+• Panel: Repo / site portföy kontrolü; kapak resimli yerel/site karşılaştırması.
+• Seçerek veya tümünü seçerek açıklama, dil sürümleri ve fotoğraflarla eksiksiz aktarım.
+• Aynı numaralı farklı ilanlar karıştırılmaz; yerel kayıtların üzerine yazılmaz.
+• Eksik fotoğrafta yarım kayıt oluşmaz; tekrar aktarım çoğaltılmaz.
+• Ayrı, yalnız portföy okuma yetkili site bağlantısı; yeni kayıtlar önce Taslak olarak alınır.
+• Açılışta sessiz GitHub kontrolü ve kullanıcı onaylı güncelleme; sonuç Panel'de de görünür.
+
+Önceki görsel geliştirmeler:
 • Yıldız tarlası ve renkli dalgalar yerine gerçek NASA/ESA Hubble video sahneleri.
 • Işık parçacıkları ve bağlantıları %100 büyütüldü.
 • Güneş sistemi görünümü %50 büyütüldü; gerçek Güneş ve sekiz gezegen fotoğrafı kullanılıyor.

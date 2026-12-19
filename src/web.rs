@@ -150,6 +150,12 @@ fn collect(db: &Db, id: i64) -> Option<Job> {
         "tags": tags, "photo_count": photos.len(), "agent_name": assigned.map(|m| m.name.clone()).unwrap_or_else(|| s("agent_name")), "agent_phone": assigned.map(|m| m.phone.clone()).unwrap_or_else(|| s("agent_phone")),
         "prog_status": s("status"), "published_at": s("web_at"), "on_home": p["web_home"].as_i64().unwrap_or(1) != 0,
     });
+    let original=crate::site_restore::original(db,id);
+    let remote_id=crate::site_restore::remote_id(db,id);
+    let mut merged=original.clone().unwrap_or(json!({}));
+    if let (Some(out),Some(current))=(merged.as_object_mut(),meta.as_object()){for (k,v) in current{out.insert(k.clone(),v.clone());}}
+    if assigned.is_none(){if let Some(original)=original{for key in ["agent_name","agent_phone"]{if original[key].as_str().is_some_and(|s|!s.is_empty()){merged[key]=original[key].clone();}}}}
+    let id=remote_id;let mut meta=merged;meta["id"]=json!(id);
     Some(Job { id, meta, photos })
 }
 
@@ -208,6 +214,9 @@ pub fn push_bg(db: &Db, id: i64) {
 }
 
 pub fn delete_bg(db: &Db, id: i64) {
+    delete_remote_bg(db,crate::site_restore::remote_id(db,id));
+}
+pub fn delete_remote_bg(db: &Db, id:i64) {
     let (url, token) = site(db);
     if url.is_empty() || token.is_empty() {
         return;
@@ -299,6 +308,7 @@ fn vs(v: &Value, k: &str) -> String {
 }
 
 pub fn route(db: &Db, me: &UserInfo, method: &str, segs: &[&str], body: &[u8]) -> R<Option<Resp>> {
+    if let Some(response)=crate::site_restore::route(db,me,method,segs,body)? {return Ok(Some(response));}
     let j = |b: &[u8]| -> R<Value> { if b.is_empty() { Ok(json!({})) } else { serde_json::from_slice(b).map_err(|e| ApiErr::bad(format!("Geçersiz istek: {e}"))) } };
     let out = |v: Value| Ok(Some(Resp::Json(v)));
     match (method, segs) {
@@ -499,3 +509,6 @@ mod tests {
         assert!(u.starts_with("https://x.tr/admin/sso?u=ali&n=") && u.contains("exp=1300") && u.contains("&sig="));
     }
 }
+
+#[cfg(test)]
+pub(crate) fn recovery_test_payload(db:&Db,id:i64)->Option<(i64,Value)> {collect(db,id).map(|job|(job.id,job.meta))}

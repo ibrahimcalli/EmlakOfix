@@ -411,6 +411,14 @@ fn route(st: &State, method: &str, path: &str, q: &HashMap<String, String>, toke
     }
 
     let me = auth(st, db, &token)?;
+    // Network reads and recovery jobs must not hold the office-wide database mutex.
+    if segs.starts_with(&["api", "web", "reconcile"]) {
+        need_admin(&me)?;
+        let path = db.path.clone();
+        drop(db_guard);
+        let independent = Db::open(&path)?;
+        return crate::site_restore::route(&independent, &me, method, &segs, &body)?.ok_or_else(ApiErr::not_found);
+    }
     if let Some(off) = q.get("_off") {
         if method != "GET" {
             db.audit(me.id, &me.full_name(), "Çevrimdışı kuyruktan işlendi", &format!("{} {} (kayıt zamanı {})", method, path, off));
@@ -651,8 +659,9 @@ fn route(st: &State, method: &str, path: &str, q: &HashMap<String, String>, toke
             need_admin(&me)?;
             let pid: i64 = id.parse().unwrap_or(0);
             let title: String = db.conn.query_row("SELECT title FROM portfolios WHERE id=?1", rusqlite::params![pid], |r| r.get(0)).unwrap_or_default();
+            let remote_id=crate::site_restore::remote_id(db,pid);
             db.delete_portfolio(pid)?;
-            crate::web::delete_bg(db, pid);
+            crate::web::delete_remote_bg(db, remote_id);
             aud(db, &me, "Portföy silindi", &format!("P-{:05} {}", pid, title));
             done()
         }
