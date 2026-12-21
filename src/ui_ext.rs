@@ -486,7 +486,7 @@ impl App {
             ui.label(RichText::new(ti("Yükleniyor…")).color(muted()));
             return;
         };
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.vertical(|ui| {
             let month_lbl = month_label(self.ext.dash_month);
             let mut show_stale = false;
             let mut tiles: Vec<(String, i64, Color32)> = vec![

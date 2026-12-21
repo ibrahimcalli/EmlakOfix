@@ -1,3 +1,8 @@
+• Panel: Site karşılaştırma listesi pencereye göre sınırlanır ve açılıp kapatılabilir.
+• Başarılı aktarım sonrası liste otomatik kapanır; sonuç özeti görünür kalır.
+• Panel istatistikleri ve raporları tek sayfa kaydırmasıyla erişilebilir.
+• Uzun aktarım hata listeleri açılır bölümde gösterilir.
+
 • Panel: Repo / site portföy kontrolü; kapak resimli yerel/site karşılaştırması.
 • Seçerek veya tümünü seçerek açıklama, dil sürümleri ve fotoğraflarla eksiksiz aktarım.
 • Aynı numaralı farklı ilanlar karıştırılmaz; yerel kayıtların üzerine yazılmaz.

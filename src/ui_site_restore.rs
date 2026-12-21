@@ -20,6 +20,7 @@ pub struct RestoreUi {
     pub status: Option<Value>,
     pub message: String,
     pub query: String,
+    pub results_open: bool,
 }
 impl App {
     fn check_site_portfolios(&mut self) {
@@ -30,7 +31,7 @@ impl App {
         self.site_restore.message = "Site portföyleri okunuyor…".into();
         self.bg(|api|api.get::<Value>("/api/web/reconcile/check"),|app,result|{
    app.site_restore.check_busy=false;
-   match result {Ok(v)=>{app.site_restore.rows=v["rows"].as_array().cloned().unwrap_or_default();app.site_restore.selected.clear();app.site_restore.message=format!("Sitede {} portföy · Yerel kayıtlarla karşılaştırıldı. Ortak site veritabanı bir kez okunur.",v["remote_count"]);},Err(e)=>app.site_restore.message=e}
+   match result {Ok(v)=>{app.site_restore.rows=v["rows"].as_array().cloned().unwrap_or_default();app.site_restore.selected.clear();app.site_restore.results_open=true;app.site_restore.status=None;app.site_restore.message=format!("Sitede {} portföy · Yerel kayıtlarla karşılaştırıldı. Ortak site veritabanı bir kez okunur.",v["remote_count"]);},Err(e)=>app.site_restore.message=e}
   });
     }
     pub fn ui_site_restore(&mut self, ui: &mut Ui) {
@@ -48,7 +49,7 @@ impl App {
                 self.site_restore.next_poll = Some(Instant::now() + Duration::from_secs(1));
                 self.bg(move|api|api.get::<Value>(&format!("/api/web/reconcile/job/{job}")),|app,result|{
      app.site_restore.polling=false;
-     match result {Ok(v)=>{if v["done"]==true{app.site_restore.job=None;app.site_restore.message=format!("Aktarım tamamlandı: {} yeni · {} zaten kayıtlı · {} hata. Kayıtlar Taslak olarak alındı.",v["created"],v["skipped"],v["errors"].as_array().map_or(0,Vec::len));app.load_portfolios();app.load_dashboard();}app.site_restore.status=Some(v);},Err(e)=>{app.site_restore.message=format!("Durum okunamadı; aktarım sunucuda devam ediyor olabilir. {e}");}}
+     match result {Ok(v)=>{if v["done"]==true{app.site_restore.job=None;if v["errors"].as_array().is_some_and(Vec::is_empty){app.site_restore.results_open=false;app.site_restore.selected.clear();}app.site_restore.message=format!("Aktarım tamamlandı: {} yeni · {} zaten kayıtlı · {} hata. Kayıtlar Taslak olarak alındı.",v["created"],v["skipped"],v["errors"].as_array().map_or(0,Vec::len));app.load_portfolios();app.load_dashboard();}app.site_restore.status=Some(v);},Err(e)=>{app.site_restore.message=format!("Durum okunamadı; aktarım sunucuda devam ediyor olabilir. {e}");}}
     });
             }
         }
@@ -65,9 +66,12 @@ impl App {
    if self.site_restore.check_busy||self.site_restore.job.is_some(){ui.spinner();}
    if let Some(status)=&self.site_restore.status{
     ui.label(format!("İşlenen: {} / {}",status["processed"],status["total"]));
-    if let Some(errors)=status["errors"].as_array(){for e in errors{ui.colored_label(crate::theme::accent(),e.as_str().unwrap_or("Aktarım hatası"));}}
+    if let Some(errors)=status["errors"].as_array(){if !errors.is_empty(){egui::CollapsingHeader::new(format!("Aktarım hataları ({})",errors.len())).show(ui,|ui|{egui::ScrollArea::vertical().id_salt("site-restore-errors").max_height(100.).show(ui,|ui|{for e in errors{ui.colored_label(crate::theme::accent(),e.as_str().unwrap_or("Aktarım hatası"));}});});}}
    }
    if self.site_restore.rows.is_empty(){return;}
+   let toggle=if self.site_restore.results_open {"Sonuç listesini gizle"}else{"Sonuç listesini göster"};
+   if ui.button(format!("{} ({})",ti(toggle),self.site_restore.rows.len())).clicked(){self.site_restore.results_open=!self.site_restore.results_open;}
+   if !self.site_restore.results_open{return;}
    ui.label(ti("Mevcut yerel portföylerin üzerine yazılmaz. Açıklamalar ve sitedeki fotoğraflar birlikte alınır; bir fotoğraf eksikse o portföy kaydedilmez. Siteye gönderilmemiş özel CRM kayıtları burada bulunmaz."));
    ui.horizontal_wrapped(|ui|{
     ui.label(ti("Başlık / mahalle / durum ara"));ui.text_edit_singleline(&mut self.site_restore.query);
@@ -75,7 +79,7 @@ impl App {
     if ui.button(ti("Seçimi temizle")).clicked(){self.site_restore.selected.clear();}
    });
    ui.horizontal_wrapped(|ui|{ui.label(format!("{} portföy seçili",self.site_restore.selected.len()));import=ui.add_enabled(!self.site_restore.selected.is_empty()&&!self.site_restore.check_busy&&self.site_restore.job.is_none(),egui::Button::new(ti("Seçilenleri açıklama ve fotoğraflarıyla içeri aktar"))).clicked();});
-   egui::ScrollArea::vertical().id_salt("site-restore-rows").max_height(500.0).show(ui,|ui|{
+   recovery_rows(ui,|ui|{
     let query=crate::site_restore::fold(&self.site_restore.query);
     for row in self.site_restore.rows.clone(){
      if !crate::site_restore::fold(&format!("{} {} {} {}",js(&row,"title"),js(&row,"district"),js(&row,"neighborhood"),js(&row,"state"))).contains(&query){continue;}
@@ -121,6 +125,60 @@ impl App {
                     }
                 },
             );
+        }
+    }
+}
+
+// The page owns dashboard scrolling. Only the comparison cards get a bounded viewport.
+fn recovery_rows<R>(
+    ui: &mut Ui,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::scroll_area::ScrollAreaOutput<R> {
+    let height = (ui.ctx().screen_rect().height() * 0.30).clamp(140.0, 280.0);
+    egui::ScrollArea::vertical()
+        .id_salt("site-restore-rows")
+        .max_height(height)
+        .auto_shrink([false, true])
+        .show(ui, add)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_comparison_leaves_dashboard_in_page_scroll() {
+        for height in [600.0, 800.0, 1080.0] {
+            let ctx = egui::Context::default();
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(1000.0, height),
+                )),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let page = egui::ScrollArea::vertical().show(ui, |ui| {
+                        let cards = recovery_rows(ui, |ui| {
+                            for _ in 0..24 {
+                                ui.allocate_space(vec2(600.0, 110.0));
+                            }
+                        });
+                        assert!(cards.inner_rect.height() <= (height * 0.30).min(280.0) + 1.0);
+                        assert!(cards.content_size.y > 2400.0);
+                        let dashboard = ui.vertical(|ui| {
+                            ui.label("Panel istatistikleri");
+                            ui.allocate_space(vec2(600.0, 900.0));
+                        });
+                        assert!(dashboard.response.rect.height() >= 900.0);
+                    });
+                    assert!(
+                        page.content_size.y > page.inner_rect.height() + 100.0,
+                        "dashboard must remain reachable through page scrolling"
+                    );
+                });
+            });
         }
     }
 }
