@@ -35,15 +35,73 @@
     var v = b.getAttribute('data-copy'); var done = function () { var o = b.textContent; b.textContent = 'Kopyalandı'; setTimeout(function () { b.textContent = o; }, 1200); };
     if (navigator.clipboard) navigator.clipboard.writeText(location.origin + v).then(done); else { var t = document.createElement('textarea'); t.value = location.origin + v; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
   });
-  // gorsel yukleme
-  function pickAndUpload(cb) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp,image/gif';
-    inp.onchange = function () { if (!inp.files[0]) return; var fd = new FormData(); fd.append('file', inp.files[0]); post('/admin/medya/yukle', fd, true).then(function (r) { if (r.ok) cb(r.url); else alert(r.error || 'Yüklenemedi'); }); };
-    inp.click();
+  // Re-encoding applies browser EXIF orientation, removes metadata and bounds upload size.
+  async function prepareImage(file) {
+    if (file.type === 'image/gif') return file;
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    try {
+      const scale = Math.min(1, 1920 / bitmap.width, 1920 / bitmap.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, type, 0.86));
+      if (!blob) throw new Error('Görsel hazırlanamadı.');
+      return new File([blob], 'upload.' + (type === 'image/png' ? 'png' : 'jpg'), { type });
+    } finally { bitmap.close(); }
   }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-upload]'); if (!b) return;
-    pickAndUpload(function (url) { var t = document.getElementById(b.getAttribute('data-target')); if (t) t.value = url; var pv = document.getElementById(b.getAttribute('data-preview')); if (pv) { pv.src = url; pv.hidden = false; } });
+  const pendingUploads = new WeakMap();
+  const uploadInitialState = new WeakMap();
+  document.addEventListener('submit', function (event) {
+    if (pendingUploads.get(event.target)) {
+      event.preventDefault();
+      alert('Görsel yükleniyor. Tamamlanınca kaydedebilirsiniz.');
+    }
+  });
+  function pickAndUpload(cb, form, button) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+    input.onchange = async function () {
+      if (!input.files[0]) return;
+      const submits = form ? [...form.querySelectorAll('button[type="submit"],input[type="submit"]')] : [];
+      if (form && !pendingUploads.get(form)) uploadInitialState.set(form, submits.map(item => item.disabled));
+      const previous = form ? uploadInitialState.get(form) : submits.map(item => item.disabled);
+      if (form) pendingUploads.set(form, (pendingUploads.get(form) || 0) + 1);
+      submits.forEach(item => { item.disabled = true; });
+      const oldText = button && button.textContent;
+      if (button) { button.disabled = true; button.textContent = 'Yükleniyor…'; }
+      try {
+        const fd = new FormData();
+        fd.append('file', await prepareImage(input.files[0]));
+        const result = await post('/admin/medya/yukle', fd, true);
+        if (!result.ok || !result.url) throw new Error(result.error || 'Görsel yüklenemedi.');
+        cb(result.url);
+      } catch (error) {
+        alert(error.message || 'Görsel yüklenemedi.');
+      } finally {
+        if (form) pendingUploads.set(form, Math.max(0, (pendingUploads.get(form) || 1) - 1));
+        if (!form || !pendingUploads.get(form)) submits.forEach((item, i) => { item.disabled = previous[i]; });
+        if (button) { button.disabled = false; button.textContent = oldText; }
+      }
+    };
+    input.click();
+  }
+  document.addEventListener('click', function (event) {
+    const button = event.target.closest && event.target.closest('[data-upload]');
+    if (!button) return;
+    const form = button.closest('form');
+    const field = button.closest('.fld');
+    const target = button.closest('.imgrow')?.querySelector('input');
+    const preview = field?.querySelector('img.pv');
+    pickAndUpload(function (url) {
+      if (target) {
+        target.value = url;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (preview) { preview.src = url; preview.hidden = false; }
+    }, form, button);
   });
   // medya kitapligi toplu yukleme
   var mu = $('#mediaup'); if (mu) mu.addEventListener('click', function () {

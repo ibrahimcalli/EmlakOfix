@@ -27,7 +27,7 @@ export const tests = [
   T('menü sayfası: Satılık Villa filtreler', async (env) => { const a = await putListing(env, { title: `${TP} Satılık Villa X`, listing_type: 'Satılık', category: 'Villa' }); const b = await putListing(env, { title: `${TP} Kiralık Daire X`, listing_type: 'Kiralık', category: 'Daire' }); const { r, h } = await page(env, '/satilik-villa'); t.status(r, 200); t.has(h, `data-id="${a.p.id}"`); t.hasNot(h, `data-id="${b.p.id}"`); }),
   T('menü sayfası: Diğer ilanlar (*|*) hepsini içerir', async (env) => { const { r } = await page(env, '/diger-ilanlar'); t.status(r, 200); }),
   T('tüm menü ilan sayfaları 200', async (env) => { for (const s of ['satilik-villa', 'satilik-daire', 'satilik-arazi', 'kiralik-villa', 'kiralik-daire', 'diger-ilanlar']) t.status(await call(env, `/${s}`), 200, s); }),
-  T('ilan detay: başlık, fiyat, form', async (env) => { const { p } = await putListing(env, { title: `${TP} Detay`, price: 1234567 }); const { r, h } = await page(env, `/ilan/${await slugOf(env, p.id)}`); t.status(r, 200); t.has(h, 'Detay'); t.has(h, '1.234.567'); t.has(h, '<form'); }),
+  T('ilan detay: başlık, fiyat, form', async (env) => { const { p } = await putListing(env, { title: `${TP} Detay`, price: 1234567 }); const { r, h } = await page(env, `/ilan/${await slugOf(env, p.id)}`); t.status(r, 200); t.has(h, 'Detay'); t.has(h, 'Fiyat sorunuz'); t.hasNot(h, '1.234.567'); t.has(h, '<form'); }),
   T('ilan detay: JSON-LD ve canonical', async (env) => { const { p } = await putListing(env); const { h } = await page(env, `/ilan/${await slugOf(env, p.id)}`); t.has(h, 'application/ld+json'); t.has(h, 'rel="canonical"'); }),
   T('ilan detay: açıklama HTML kaçışı (XSS)', async (env) => { const { p } = await putListing(env, { title: `${TP} <script>alert(1)</script>` }); const { h } = await page(env, `/ilan/${await slugOf(env, p.id)}`); t.hasNot(h, '<script>alert(1)</script>'); }),
   T('ilan detay: olmayan ilan 404', async (env) => { t.status(await call(env, '/ilan/yok-boyle-bir-ilan'), 404); }),
@@ -50,8 +50,8 @@ export const tests = [
   T('sayfalar: gizli sayfa 404', async (env) => { await run(env, "INSERT INTO pages(slug,title,body,visible,updated_at) VALUES('__test__gizli','__test__G','x',0,?)", new Date().toISOString()); t.status(await call(env, '/__test__gizli'), 404); }),
   T('iletişim formu: mesaj kaydedilir', async (env) => { const r = await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Ziyaretçi`, phone: '05001112233', email: 'a@b.co', body: 'Merhaba, bilgi almak istiyorum.' }) }); t.ok([200, 302, 303].includes(r.status), `HTTP ${r.status}`); t.ok(await first(env, 'SELECT id FROM messages WHERE name=?', `${TP}Ziyaretçi`)); }),
   T('iletişim formu: boş mesaj kaydedilmez', async (env) => { await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Boş`, body: '' }) }); t.eq(await first(env, 'SELECT id FROM messages WHERE name=?', `${TP}Boş`), null); }),
-  T('iletişim formu: ilana bağlı mesaj', async (env) => { const { p } = await putListing(env); await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Bağlı`, phone: '05001112233', body: 'İlan hakkında', listing_id: String(p.id) }) }); const m = await first(env, 'SELECT listing_id FROM messages WHERE name=?', `${TP}Bağlı`); t.ok(m && m.listing_id === p.id); }),
-  T('iletişim formu: HTML mesajı kaçışlanarak saklanır/gösterilir', async (env) => { await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Xss`, phone: '05001112233', body: '<script>alert(1)</script>' }) }); const m = await first(env, 'SELECT body FROM messages WHERE name=?', `${TP}Xss`); t.ok(m); const pg = await page(env, '/admin'); t.ok(pg.r.status === 302 || pg.r.status === 200); }),
+  T('iletişim formu: ilana bağlı mesaj', async (env) => { const { p } = await putListing(env); await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Bağlı`, email: 'visitor@example.org', phone: '05001112233', body: 'İlan hakkında', listing_id: String(p.id) }) }); const m = await first(env, 'SELECT listing_id FROM messages WHERE name=?', `${TP}Bağlı`); t.ok(m && m.listing_id === p.id); }),
+  T('iletişim formu: HTML mesajı kaçışlanarak saklanır/gösterilir', async (env) => { await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), name: `${TP}Xss`, email: 'visitor@example.org', phone: '05001112233', body: '<script>alert(1)</script>' }) }); const m = await first(env, 'SELECT body FROM messages WHERE name=?', `${TP}Xss`); t.ok(m); const pg = await page(env, '/admin'); t.ok(pg.r.status === 302 || pg.r.status === 200); }),
   T('iletişim formu: çok hızlı gönderim (bot) reddedilir', async (env) => { await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now()), name: `${TP}Hızlı`, phone: '05001112233', body: 'x' }) }); t.eq(await first(env, 'SELECT id FROM messages WHERE name=?', `${TP}Hızlı`), null); }),
   T('iletişim formu: bal tuzağı alanı doluysa kaydedilmez', async (env) => { await call(env, '/iletisim', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ts: String(Date.now() - 10000), website: 'http://spam', name: `${TP}Bot`, phone: '05001112233', body: 'x' }) }); t.eq(await first(env, 'SELECT id FROM messages WHERE name=?', `${TP}Bot`), null); }),
   T('sitemap.xml geçerli ve ilan içerir', async (env) => { const { p } = await putListing(env); const { r, h } = await page(env, '/sitemap.xml'); t.status(r, 200); t.has(r.headers.get('content-type'), 'xml'); t.has(h, '<urlset'); t.has(h, await slugOf(env, p.id)); }),
@@ -63,4 +63,42 @@ export const tests = [
   T('öne çıkan ilan sırada önce gelir', async (env) => { const a = await putListing(env, { title: `${TP} Normal` }); const b = await putListing(env, { title: `${TP} Öne` }); await run(env, 'UPDATE listings SET featured=1 WHERE id=?', b.p.id); await setSetting(env, 'home_per_page', '24'); const { h } = await page(env, `/?q=${TP}`); t.ok(h.indexOf(`data-id="${b.p.id}"`) < h.indexOf(`data-id="${a.p.id}"`)); }),
   T('hreflang alternatifleri (çok dil)', async (env) => { await setSetting(env, 'langs', 'tr,en,ru'); const { h } = await page(env, '/'); t.has(h, 'hreflang'); }),
   T('ayarlar önbelleği: değişiklik hemen görünür', async (env) => { await setSetting(env, 'site_name', 'Ad Bir'); t.eq((await getSettings(env)).site_name, 'Ad Bir'); await setSetting(env, 'site_name', 'Ad İki'); t.eq((await getSettings(env)).site_name, 'Ad İki'); }),
+
+  T('yeni marka: açık sayfalarda personel ve iletişim bilgileri yok', async (env) => {
+    const { h } = await page(env, '/hakkimizda');
+    for (const old of ['Cüneyt Günal','Kenan Arslan','İbrahim Çallı','mailto:','tel:','cf-logo.png']) t.hasNot(h, old);
+    const contact = await page(env, '/iletisim');
+    t.has(contact.h, 'name="email"'); t.hasNot(contact.h, 'mailto:'); t.hasNot(contact.h, 'Cumhuriyet Mahallesi');
+  }),
+  T('ilan: marka öneki dönüştürülür ve fiyat gizlenir', async (env) => {
+    const { p } = await putListing(env, { title: "CF GAYRİMENKUL'DEN SATILIK DENİZ MANZARALI", price: 9876543 });
+    const slug = await slugOf(env, p.id);
+    const { h } = await page(env, '/ilan/' + slug);
+    t.has(h, 'Satılık Taşınmaz'); t.has(h, 'DENİZ MANZARALI');
+    t.hasNot(h, 'CF GAYRİMENKUL'); t.hasNot(h, '9.876.543'); t.hasNot(h, '"price":9876543');
+    t.has(h, 'href="#form"'); t.has(h, 'İlan #' + p.id);
+    t.eq((await first(env, 'SELECT price FROM listings WHERE id=?', p.id)).price, 9876543);
+  }),
+  T('iletişim: e-posta alıcısı gizli, gönderim ve hata durumu doğru', async (env) => {
+    const oldTo = env.CONTACT_TO;
+    const oldBinding = env.CONTACT_EMAIL;
+    const sent = [];
+    try {
+      env.CONTACT_TO = 'private-test-recipient@example.org';
+      env.CONTACT_EMAIL = { send: async message => { sent.push(message); } };
+      const get = await page(env, '/iletisim');
+      t.hasNot(get.h, env.CONTACT_TO);
+      const send = async (name) => call(env, '/iletisim', {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '192.0.2.238' },
+        body: new URLSearchParams({ name, email: 'visitor@example.org', body: 'Fiyat bilgisi', ts: String(Date.now() - 10000) }),
+      });
+      const ok = await send(TP + 'EmailSuccess');
+      t.has(ok.headers.get('location'), 'sent=1');
+      t.eq(sent.length, 1); t.eq(sent[0].to, env.CONTACT_TO); t.eq(sent[0].replyTo, 'visitor@example.org');
+      env.CONTACT_EMAIL = { send: async () => { throw new Error('provider failure'); } };
+      const failed = await send(TP + 'EmailFailure');
+      t.has(failed.headers.get('location'), 'err=delivery');
+      t.ok(await first(env, 'SELECT id FROM messages WHERE name=?', TP + 'EmailFailure'));
+    } finally { env.CONTACT_TO = oldTo; env.CONTACT_EMAIL = oldBinding; }
+  }),
 ];

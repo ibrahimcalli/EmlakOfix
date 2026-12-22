@@ -153,10 +153,29 @@ async function ensureBrandFooter(env) {
   ]);
 }
 
+async function ensureIndependentBrand(env) {
+  const key = 'independent_brand_20261221';
+  if (await first(env, 'SELECT value FROM settings WHERE key=?', key)) return;
+  const values = {
+    site_name: 'Sahibinden Fethiye', seo_title_suffix: ' | Sahibinden Fethiye',
+    site_tagline: 'Fethiye ve Seydikemer taşınmazları', phone: '', whatsapp: '', email: '', address: '',
+    logo_url: '/logo.png', favicon_url: '/favicon.png',
+    footer_text: '© {yıl} Sahibinden Fethiye', banner_autoplay: '0',
+  };
+  await batch(env, [
+    ...Object.entries(values).map(([k,v]) => ['INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,v]),
+    ["UPDATE banners SET visible=0"],
+    ["UPDATE banners SET image='/assets/independent-banner.jpg',title='',subtitle='',link='',button='',visible=1 WHERE id=(SELECT id FROM banners ORDER BY sort_key,id LIMIT 1)"],
+    ["UPDATE pages SET body='',body_en='',body_ru='' WHERE slug IN ('hakkimizda','iletisim')"],
+    ["UPDATE posts SET image='/assets/independent-banner.jpg' WHERE image IN ('/assets/cf-brand-banner.png','/assets/brand-banner.png')"],
+    ["UPDATE posts SET author='' WHERE author IN ('CF Gayrimenkul','İbrahim Çallı')"],
+    ['INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)', key, nowIso()],
+  ]);
+}
 export async function ensureSeed(env) {
   if (seeded.has(env)) return { seeded: false };
   const done = await first(env, "SELECT value FROM settings WHERE key='seeded'");
-  if (done) { await ensureV2(env); await ensureV3(env); await ensureBrandRefresh(env); await ensureBrandFooter(env); seeded.add(env); return { seeded: false }; }
+  if (done) { await ensureV2(env); await ensureV3(env); await ensureBrandRefresh(env); await ensureBrandFooter(env); await ensureIndependentBrand(env); seeded.add(env); return { seeded: false }; }
   // Yarış: yalnız 'seeded' satırını ilk ekleyen (changes=1) tohumlar.
   const claim = await run(env, "INSERT OR IGNORE INTO settings(key,value) VALUES('seeded',?)", nowIso());
   const won = claim && claim.meta ? claim.meta.changes === 1 : true;
@@ -180,7 +199,7 @@ export async function ensureSeed(env) {
       st.push(['INSERT OR IGNORE INTO posts(slug,category_id,title,excerpt,body,image,status,author,source,published_at,updated_at) VALUES(?,COALESCE((SELECT id FROM blog_categories WHERE slug=?),0),?,?,?,\'\',\'yayinda\',?,\'import\',?,?)', p.slug, slugify(cat ? cat.name : p.category, 80), p.title, p.excerpt, body, 'İbrahim Çallı', p.published_at || now, now]);
     }
     await batch(env, st);
-    await ensureV2(env); await ensureV3(env); await ensureBrandRefresh(env); await ensureBrandFooter(env);
+    await ensureV2(env); await ensureV3(env); await ensureBrandRefresh(env); await ensureBrandFooter(env); await ensureIndependentBrand(env);
     return { seeded: true };
   } catch (e) {
     try { await run(env, "DELETE FROM settings WHERE key='seeded'"); } catch { /* yoksay */ }

@@ -4,7 +4,7 @@
 import { esc, html, raw, safeUrl, slugify, fmtPrice, fmtInt, parseJson, stripTags, truncate, fmtDate } from './util.js';
 import { t, LANGS, LANG_SHORT, LANG_NAMES, HTML_LANG, OG_LOCALE } from './i18n.js';
 import { themeCss, fontLinks, badgeStyle } from './theme.js';
-export const ASSET_V = '1.9.3.2';
+export const ASSET_V = '2026.12.21';
 
 export const SOCIALS = [
   ['facebook', 'Facebook', 'FB'], ['instagram', 'Instagram', 'IG'], ['youtube', 'YouTube', 'YT'], ['linkedin', 'LinkedIn', 'IN'],
@@ -61,25 +61,7 @@ function rateTry(s, cur) {
 }
 // Fiyat metni ve (ayar aciksa) doviz karsiligi
 export function priceText(pc, l) {
-  if (!(Number(l.price) > 0)) return { main: t(pc.lang, 'price_ask'), fx: '' };
-  const main = fmtPrice(l.price, l.currency, pc.lang);
-  let fx = '';
-  if (String(pc.s.fx_show) === '1') {
-    const tryVal = Number(l.price) * rateTry(pc.s, l.currency);
-    if (tryVal > 0) {
-      const own = String(l.currency || 'TRY').toUpperCase();
-      const out = [];
-      if (own !== 'TRY' && own !== 'TL') out.push(fmtPrice(tryVal, 'TRY', pc.lang));
-      for (const c of ['EUR', 'USD', 'GBP']) {
-        if (c === own) continue;
-        const r = rateTry(pc.s, c);
-        if (r > 0) out.push(fmtPrice(tryVal / r, c, pc.lang));
-        if (out.length >= 2) break;
-      }
-      if (out.length) fx = `${t(pc.lang, 'approx')} ${out.join(' · ')}`;
-    }
-  }
-  return { main, fx };
+  return { main: t(pc.lang, 'price_ask'), fx: '' };
 }
 
 // ---------- menu
@@ -149,11 +131,10 @@ function headerHtml(pc) {
   const s = pc.s;
   const hs = ['classic', 'centered', 'compact'].includes(s.header_style) ? s.header_style : 'classic';
   const logo = safeUrl(s.logo_url) || '/logo.png';
-  return html`${String(s.show_topbar) === '1' ? html`<div class="topbar"><div class="wrap topbar-row"><span class="tb-text">${[s.address, s.email].filter(Boolean).join(' · ')}</span>${socialLinks(pc, 'social tb-social')}</div></div>` : ''}
+  return html`${String(s.show_topbar) === '1' ? html`<div class="topbar"><div class="wrap topbar-row"><span class="tb-text">${s.site_tagline}</span>${socialLinks(pc, 'social tb-social')}</div></div>` : ''}
 <header class="site-header hs-${hs}${String(s.sticky_header) === '1' ? ' sticky' : ''}">
   <div class="wrap hdr-row">
     <a class="logo" href="${href(pc, '/')}"><img src="${logo}" alt="${s.site_name}" height="56"></a>
-    ${s.phone ? html`<a class="hdr-phone" href="${telHref(s.phone)}"><span class="ph-ico" aria-hidden="true">☎</span><span>${s.phone}</span></a>` : ''}
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav" aria-label="${t(pc.lang, 'menu')}"><span></span><span></span><span></span></button>
     <nav id="nav" class="nav" aria-label="${t(pc.lang, 'menu')}">${menuHtml(pc)}</nav>
     ${langSwitch(pc)}
@@ -170,7 +151,7 @@ function footerHtml(pc) {
   return html`<footer class="site-footer"><div class="wrap ftr-grid">
   <div class="ftr-col"><strong class="ftr-title">${s.site_name}</strong><p>${s.site_tagline}</p></div>
   <div class="ftr-col"><strong class="ftr-title">${t(pc.lang, 'contact_info')}</strong>
-    <ul class="ftr-list">${s.phone ? html`<li><a href="${telHref(s.phone)}">${s.phone}</a></li>` : ''}${s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : ''}${s.address ? html`<li>${s.address}</li>` : ''}</ul></div>
+    <ul class="ftr-list"><li><a href="${href(pc, '/iletisim')}">${t(pc.lang, 'contact_us')}</a></li></ul></div>
   <div class="ftr-col">${socialLinks(pc, 'social') ? html`<strong class="ftr-title">${t(pc.lang, 'followus')}</strong>${socialLinks(pc)}` : ''}</div>
 </div><div class="ftr-bottom"><div class="wrap"><p>${footerText(pc)}</p></div></div><div class="wrap"><a href="/piyasa">Mahalle fiyatları</a> · <a href="/favoriler">Favoriler</a></div></footer>`;
 }
@@ -230,7 +211,7 @@ export function shell(pc, o) {
 <meta name="description" content="${desc}">
 ${o.noindex ? raw('<meta name="robots" content="noindex,nofollow">') : ''}
 ${canon ? html`<link rel="canonical" href="${canon}">` : ''}${raw(hrefl)}
-<link rel="icon" href="${favicon}">
+<link rel="icon" href="${favicon}?v=${ASSET_V}">
 ${og}
 ${raw(fontLinks(s))}
 <link rel="stylesheet" href="/site.css?v=${ASSET_V}">
@@ -280,9 +261,17 @@ export function metaItems(pc, l) {
   return out;
 }
 
+export function publicListingTitle(value) {
+  const title = String(value || '').replace(
+    /CF\s*GAYR[İIıi]MENKUL['’]?\s*(?:DEN|DAN)?\s*[-–:]?\s*(SAT[Iİıi]L[Iİıi]K|K[Iİıi]RAL[Iİıi]K)?\s*/giu,
+    (_, type) => type && type.toLocaleLowerCase('tr').startsWith('k') ? 'Kiralık Taşınmaz ' : 'Satılık Taşınmaz '
+  );
+  return title.replace(/\s+/g, ' ').trim();
+}
+
 export function cardHtml(pc, l, tagMap, opt = {}) {
   const lang = pc.lang;
-  const title = pickLang(l, 'title', lang);
+  const title = publicListingTitle(pickLang(l, 'title', lang));
   const photos = photoList(l);
   const url = href(pc, listingSlugPath(l));
   const pr = priceText(pc, l);
@@ -301,7 +290,7 @@ export function cardHtml(pc, l, tagMap, opt = {}) {
     <h3 class="card-title"><a href="${url}">${title}</a></h3>
     <p class="card-loc">${locationText(l)}</p>
     ${desc ? html`<p class="card-desc">${desc}</p>` : ''}
-    <p class="card-price"><strong>${pr.main}</strong>${pr.fx ? html`<small>${pr.fx}</small>` : ''}</p>
+    <p class="card-price"><a class="btn price-inquiry" href="${url}#form">${pr.main}</a>${pr.fx ? html`<small>${pr.fx}</small>` : ''}</p>
     <ul class="card-meta">${metaItems(pc, l)}</ul>
   </div>
 </article>`;

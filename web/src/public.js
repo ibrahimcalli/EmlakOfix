@@ -1,5 +1,4 @@
 // Genel site: ana sayfa, ilan listeleri/detay, blog, sayfalar, iletisim formu, sitemap, robots, bakim modu.
-import team from './team.json' with { type: 'json' };
 import { all, first, run, scalar } from './env.js';
 import {
   esc, html, raw, safeUrl, fmtInt, fmtDate, parseJson, toInt, toNum, truthy, stripTags, truncate, clamp,
@@ -12,7 +11,7 @@ import { t, LANGS, normalizeLang } from './i18n.js';
 import {
   shell, href, qs, langPrefix, absUrl, pickLang, mediaUrl, photoList, photoUrl, listingSlugPath, typeLabel, catLabel,
   buildMenuTree, defaultMenuRows, menuSlug, cardHtml, postCardHtml, paginationHtml, securityHeaders, jsonLdScript,
-  priceText, statusRibbon, tagBadges, locationText, postImage,
+  publicListingTitle, priceText, statusRibbon, tagBadges, locationText, postImage,
 } from './layout.js';
 
 const SORTS = ['featured', 'newest', 'price_asc', 'price_desc'];
@@ -119,8 +118,7 @@ async function buildSidebar(env, pc, kind) {
       const { rows } = await tagMapOf(env);
       if (rows.length) out.push(box(w, t(lang, 'w_tags'), html`<ul class="w-tags">${rows.slice(0, 40).map((r) => html`<li><a href="${href(pc, '/') + qs({ tag: r.name })}">${pickLang(r, 'name', lang)}</a></li>`)}</ul>`));
     } else if (w === 'contact') {
-      const wa = waDigits(s.whatsapp);
-      out.push(box(w, t(lang, 'w_contact'), html`<ul class="w-list w-contact">${s.phone ? html`<li><a href="${telHref(s.phone)}">${s.phone}</a></li>` : ''}${wa ? html`<li><a href="https://wa.me/${wa}" rel="noopener" target="_blank">${t(lang, 'whatsapp')}</a></li>` : ''}${s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : ''}${s.address ? html`<li>${s.address}</li>` : ''}</ul>`));
+      out.push(box(w, t(lang, 'w_contact'), html`<a class="btn" href="${href(pc, '/iletisim')}">${t(lang, 'contact_us')}</a>`));
     }
   }
   return out.length ? html`${out}` : '';
@@ -361,10 +359,12 @@ export function contactForm(pc, { listingId = 0, next = '', url = null } = {}) {
   const errKey = { invalid: 'f_err_invalid', rate: 'f_err_rate', fast: 'f_err_fast', origin: 'f_err_origin' }[err];
   return html`<form class="cform" id="form" method="post" action="${href(pc, '/iletisim')}">
   ${sent ? html`<p class="notice ok" role="status">${t(lang, 'f_ok')}</p>` : ''}${errKey ? html`<p class="notice err" role="alert">${t(lang, errKey)}</p>` : ''}
+  ${err === 'delivery' ? html`<p class="notice err" role="alert">Mesajınız yönetim paneline kaydedildi. E-posta bildirimi gönderilemedi.</p>` : ''}
+  ${listingId ? html`<p>İlan #${listingId} hakkında fiyat ve bilgi talebi</p>` : ''}
   <input type="hidden" name="listing_id" value="${listingId || ''}"><input type="hidden" name="next" value="${next}"><input type="hidden" name="ts" value="${Date.now()}">
   <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
   <label>${t(lang, 'f_name')} <span class="req">*</span><input type="text" name="name" required maxlength="100" autocomplete="name"></label>
-  <div class="two"><label>${t(lang, 'f_phone')}<input type="tel" name="phone" maxlength="40" autocomplete="tel"></label><label>${t(lang, 'f_email')}<input type="email" name="email" maxlength="120" autocomplete="email"></label></div>
+  <label>${t(lang, 'f_email')} <span class="req">*</span><input type="email" required name="email" maxlength="120" autocomplete="email"></label>
   <label>${t(lang, 'f_message')} <span class="req">*</span><textarea name="body" rows="5" required maxlength="4000"></textarea></label>
   <button type="submit" class="btn">${t(lang, 'f_send')}</button>
 </form>`;
@@ -377,7 +377,7 @@ async function listingDetail(env, url, pc, slug, ctx) {
   if (!l) return notFound(pc);
   if (ctx && ctx.waitUntil) ctx.waitUntil(run(env, 'UPDATE listings SET views=views+1 WHERE id=?', l.id).catch(() => {}));
   else run(env, 'UPDATE listings SET views=views+1 WHERE id=?', l.id).catch(() => {});
-  const title = pickLang(l, 'title', lang);
+  const title = publicListingTitle(pickLang(l, 'title', lang));
   const photos = photoList(l);
   const tg = await tagMapOf(env);
   const pr = priceText(pc, l);
@@ -404,10 +404,6 @@ async function listingDetail(env, url, pc, slug, ctx) {
     ${photos.length > 1 ? html`<ul class="g-thumbs">${photos.map((n, i) => html`<li><button type="button" data-i="${i}" aria-label="${t(lang, 'photo_n', i + 1, photos.length)}"${i === 0 ? raw(' aria-current="true"') : ''}><img src="${photoUrl(l.id, n)}" alt="" width="120" height="90" loading="lazy" decoding="async"></button></li>`)}</ul>` : ''}
   </div>`
     : html`<div class="gallery empty"><span>${t(lang, 'no_photo')}</span>${statusRibbon(pc, l)}</div>`;
-  const member = team.find(person => person.phone === l.agent_phone && person.name.toLocaleLowerCase('tr') === (l.agent_name || '').toLocaleLowerCase('tr'));
-  const wa = waDigits(l.agent_phone || s.whatsapp);
-  const phone = l.agent_phone || s.phone;
-  const waText = t(lang, 'wa_text', l.id, pageUrl);
   const shareText = encodeURIComponent(`${title} ${pageUrl}`);
   const sold = l.prog_status === 'Satıldı' || l.prog_status === 'Kiralandı';
   let similar = '';
@@ -423,11 +419,8 @@ async function listingDetail(env, url, pc, slug, ctx) {
     <div class="d-gal">${gallery}</div>
     <aside class="d-box" aria-label="${t(lang, 'details')}">
       ${l.listing_type ? html`<span class="cm-type d-type ${l.listing_type === 'Kiralık' ? 'rent' : 'sale'}">${typeLabel(lang, l.listing_type)}</span>` : ''}
-      <p class="d-price"><strong>${pr.main}</strong>${pr.fx ? html`<small>${pr.fx}</small>` : ''}</p>
-      ${l.price_note ? html`<p class="d-note">${l.price_note}</p>` : ''}
+      <p class="d-price"><a class="btn price-inquiry" href="#form">${pr.main}</a>${pr.fx ? html`<small>${pr.fx}</small>` : ''}</p>
       ${sold ? html`<p class="notice err">${t(lang, 'sold_note')}</p>` : ''}
-      <div class="d-actions">${wa ? html`<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener">${t(lang, 'whatsapp')}</a>` : ''}${phone ? html`<a class="btn" href="${telHref(phone)}">${t(lang, 'call')}: ${phone}</a>` : ''}</div>
-      ${member ? profileCard(member, s) : l.agent_name ? html`<p class="d-agent">${l.agent_name}</p>` : ''}
       <div class="d-share"><span>${t(lang, 'share')}:</span>
         <a href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener">WhatsApp</a>
         <a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}" target="_blank" rel="noopener">Facebook</a>
@@ -447,7 +440,7 @@ async function listingDetail(env, url, pc, slug, ctx) {
     image: photos.slice(0, 6).map((n) => absUrl(pc, photoUrl(l.id, n))),
     address: { '@type': 'PostalAddress', streetAddress: hide ? undefined : (l.address || undefined), addressLocality: l.district || 'Fethiye', addressRegion: 'Muğla', addressCountry: 'TR' },
     geo: hasGeo && !hide ? { '@type': 'GeoCoordinates', latitude: Number(l.lat), longitude: Number(l.lon) } : undefined,
-    offers: Number(l.price) > 0 ? { '@type': 'Offer', price: Number(l.price), priceCurrency: String(l.currency || 'TRY').toUpperCase() === 'TL' ? 'TRY' : String(l.currency || 'TRY').toUpperCase(), availability: sold ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock', url: pageUrl } : undefined,
+
   };
   const side = await buildSidebar(env, pc, 'listings');
   return respond(pc, 200, {
@@ -509,13 +502,6 @@ ${related.length ? html`<section class="related"><h2 class="sec-title">${t(lang,
 }
 
 // ---------- sayfalar
-function profileCard(person, settings) {
-  const photo = safeUrl(settings['portrait_' + person.id]) || '/assets/team/' + person.id + '.jpg';
-  return html`<section class="staff-card"><img src="${photo}" alt="${person.name}" width="160" height="180" loading="lazy">
-    <div><h3>${person.name}</h3><p>${person.role}</p>
-    <a href="${telHref(person.phone)}">${person.phone}</a><a href="mailto:${person.email}">${person.email}</a></div></section>`;
-}
-
 async function staticPage(env, url, pc, slug) {
   const lang = pc.lang;
   const pg = await first(env, 'SELECT * FROM pages WHERE slug=? AND visible=1', slug);
@@ -526,12 +512,9 @@ async function staticPage(env, url, pc, slug) {
   const s = pc.s;
   const wa = waDigits(s.whatsapp);
   let profiles = '';
-  if (slug === 'hakkimizda') {
-    // Replace only the standard contact list stored by the previous release.
-    bodyHtml = bodyHtml.replace(/<h2>Ekibimiz<\/h2>\s*<ul>\s*<li><strong>Cüneyt Günal[^]*?<\/ul>/i, '');
-    profiles = html`<section><h2>${({en:'Our team',ru:'Наша команда'})[lang] || 'Ekibimiz'}</h2><div class="staff-grid">${team.map(person => profileCard(person, s))}</div></section>`;
-  }
-  const contact = isContact ? html`<div class="contact-grid"><div><h2>${t(lang, 'contact_info')}</h2><ul class="w-list w-contact">${s.phone ? html`<li>${t(lang, 'phone')}: <a href="${telHref(s.phone)}">${s.phone}</a></li>` : ''}${wa ? html`<li><a href="https://wa.me/${wa}" rel="noopener" target="_blank">${t(lang, 'whatsapp')}</a></li>` : ''}${s.email ? html`<li>${t(lang, 'email')}: <a href="mailto:${s.email}">${s.email}</a></li>` : ''}${s.address ? html`<li>${t(lang, 'address')}: ${s.address}</li>` : ''}</ul></div><div><h2>${t(lang, 'contact_us')}</h2>${contactForm(pc, { next: href(pc, '/iletisim'), url })}</div></div>` : '';
+  if (slug === 'hakkimizda') bodyHtml = '<p>Fethiye ve Seydikemer bölgesindeki taşınmazları inceleyebilir, sorularınızı iletişim formundan iletebilirsiniz.</p>';
+  if (isContact) bodyHtml = '';
+  const contact = isContact ? contactForm(pc, { listingId: toInt(url.searchParams.get('ilan'), 0), next: href(pc, '/iletisim'), url }) : '';
   const body = html`${crumbs(pc, [[t(lang, 'home'), href(pc, '/')], [title, '']])}<article class="page"><h1 class="page-title">${title}</h1><div class="rich">${raw(bodyHtml)}</div>${profiles}${contact}</article>`;
   return respond(pc, 200, { title, desc: stripTags(bodyHtml), path: `/${encodeURIComponent(slug)}`, body, sidebar: await buildSidebar(env, pc, 'blog'), bodyClass: 'p-page' });
 }
@@ -550,7 +533,7 @@ async function postContact(request, env, url, pc) {
   if (origin && origin !== url.origin && origin !== pc.origin) return textResponse(t(lang, 'f_err_origin'), 403);
   if (g('website', 500)) return back('sent', 1); // bal tuzagi: sessizce basarili gibi
   const ts = toNum(g('ts', 20), 0);
-  if (!(ts > 0) || Date.now() - ts < 2500) return back('err', 'fast');
+  if (!(ts > 0) || Date.now() - ts < 2500 || Date.now() - ts > 86400000) return back('err', 'fast');
   const ip = clientIp(request);
   const since = new Date(Date.now() - 3600 * 1000).toISOString();
   const cnt = Number(await scalar(env, 'SELECT COUNT(*) FROM messages WHERE ip=? AND created_at>?', ip, since)) || 0;
@@ -558,10 +541,20 @@ async function postContact(request, env, url, pc) {
   const name = g('name', 100); const phone = g('phone', 40); const email = g('email', 120); const body = g('body', 4000);
   const phoneOk = phone.replace(/\D/g, '').length >= 7;
   const emailOk = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email);
-  if (!name || !body || !(phoneOk || emailOk) || (email && !emailOk) || (phone && !phoneOk)) return back('err', 'invalid');
+  if (!name || !body || !emailOk || (email && !emailOk) || (phone && !phoneOk)) return back('err', 'invalid');
   let lid = toInt(g('listing_id', 12), 0);
   if (lid > 0 && !(await first(env, 'SELECT id FROM listings WHERE id=?', lid))) lid = 0;
   await run(env, 'INSERT INTO messages(name,phone,email,body,listing_id,ip,created_at,is_read) VALUES(?,?,?,?,?,?,?,0)', name, phone, email, body, Math.max(0, lid), ip, nowIso());
+  if (!env.CONTACT_TO || !env.CONTACT_EMAIL?.send) return back('err', 'delivery');
+  try {
+    await env.CONTACT_EMAIL.send({
+      from: 'notifications@sahibindenfethiye.com.tr',
+      to: env.CONTACT_TO,
+      subject: lid > 0 ? 'Taşınmaz fiyat sorusu #' + lid : 'Web sitesi iletişim',
+      text: name + '\n' + email + '\nİlan #' + lid + '\n\n' + body,
+      replyTo: email,
+    });
+  } catch { return back('err', 'delivery'); }
   return back('sent', 1);
 }
 

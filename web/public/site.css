@@ -246,3 +246,8 @@ ul.chips a[aria-current],ul.chips a.on,ul.chips a.active{background:var(--accent
 @media(max-width:720px){.layout.three-column{display:flex;flex-direction:column}.three-column>.filter-sidebar,.three-column>.main,.three-column>.sidebar{width:100%}}
 .filter-sidebar .f-grid{grid-template-columns:minmax(0,1fr)}.filter-sidebar .f-grid>*{grid-column:1;min-width:0}.filter-sidebar .f-grid .sr-only{position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;white-space:normal;display:block;margin-bottom:4px}
 .filter-sidebar .f-grid .sr-only{position:static!important;margin:0 0 4px!important}
+
+/* Banner keeps the complete selected photograph visible across screen sizes. */
+.hero.slider .slide img{object-fit:contain;background:var(--primary)}
+@media(max-width:768px){.hero.slider,.hero.slider .slides{min-height:0;height:clamp(180px,50vw,var(--hero-h,420px))}}
+.price-inquiry{display:inline-block}

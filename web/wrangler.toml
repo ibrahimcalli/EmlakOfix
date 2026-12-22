@@ -31,3 +31,7 @@ SITE_URL = "https://sahibindenfethiye.com.tr"
 
 # Gizli anahtar dosyada TUTULMAZ: panelden Settings > Variables and Secrets > SITE_TOKEN (Secret)
 # Alan adı: panelde Workers > sahibindenfethiye > Settings > Domains & Routes > Add > Custom domain
+
+[[send_email]]
+name = "CONTACT_EMAIL"
+allowed_sender_addresses = ["notifications@sahibindenfethiye.com.tr"]
