@@ -49,3 +49,5 @@ Thumbs.db
 
 # Derleme ciktilari
 cikti/
+
+web/.wrangler/
